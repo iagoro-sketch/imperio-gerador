@@ -127,29 +127,26 @@
   }
 
   function filteredData() {
-    var mode=document.getElementById('pmTypeFilter')?.value || 'todos';
-    function accepts(order) {
-      if(mode==='todos') return true;
-      if(mode==='sem-venda') return order.type!=='VENDA';
-      if(mode==='venda') return order.type==='VENDA';
-      if(mode==='bonificacao') return order.type==='BONIFICAÇÃO';
-      if(mode==='troca') return order.type==='TROCA';
-      if(mode==='reposicao') return order.type==='REPOSIÇÃO';
-      if(mode==='nao-identificado') return order.type==='NÃO IDENTIFICADO';
-      return true;
-    }
+    var mode=document.getElementById('pmTypeFilter')?.value || 'venda';
+    var selectedType={
+      venda:'VENDA',
+      bonificacao:'BONIFICAÇÃO',
+      troca:'TROCA',
+      reposicao:'REPOSIÇÃO'
+    }[mode] || 'VENDA';
     var below=(data?.all||[]).map(function(client){
-      var orders=client.orders.filter(accepts);
+      var orders=client.orders.filter(function(order){return order.type===selectedType;});
       var total=Math.round((orders.reduce(function(sum,o){return sum+o.value;},0)+Number.EPSILON)*100)/100;
       var gap=Math.max(0,Math.round((LIMIT-total+Number.EPSILON)*100)/100);
-      return Object.assign({},client,{orders:orders,total:total,gap:gap});
+      return Object.assign({},client,{orders:orders,allOrders:client.orders,total:total,gap:gap});
     }).filter(function(client){return client.orders.length>0 && client.total<LIMIT;});
     below.sort(function(a,b){return a.total-b.total||a.name.localeCompare(b.name,'pt-BR');});
     return {
       below:below,
       orderCount:below.reduce(function(n,x){return n+x.orders.length;},0),
       belowValue:below.reduce(function(n,x){return n+x.total;},0),
-      gap:below.reduce(function(n,x){return n+x.gap;},0)
+      gap:below.reduce(function(n,x){return n+x.gap;},0),
+      selectedType:selectedType
     };
   }
 
@@ -223,7 +220,7 @@
           '<div class="pm-card"><div class="pm-label">Valor acumulado</div><div class="pm-value" id="pmTotal">—</div></div>'+
           '<div class="pm-card"><div class="pm-label">Falta total</div><div class="pm-value" id="pmGap">—</div></div>'+
         '</div>'+
-        '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><select class="pm-select" id="pmTypeFilter" aria-label="Filtrar por tipo de pedido" disabled><option value="todos">Todos os tipos</option><option value="sem-venda" selected>Excluir VENDA</option><option value="venda">Somente VENDA</option><option value="bonificacao">Somente BONIFICAÇÃO</option><option value="troca">Somente TROCA</option><option value="reposicao">Somente REPOSIÇÃO</option><option value="nao-identificado">Não identificados</option></select><span class="pm-count" id="pmCount">Importe um relatório para iniciar.</span></div>'+
+        '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><select class="pm-select" id="pmTypeFilter" aria-label="Filtrar por tipo de pedido" disabled><option value="venda" selected>VENDA</option><option value="bonificacao">BONIFICAÇÃO</option><option value="troca">TROCA</option><option value="reposicao">REPOSIÇÃO</option></select><span class="pm-count" id="pmCount">Importe um relatório para iniciar.</span></div>'+
         '<div class="pm-tablebox"><table><thead><tr><th>Código</th><th>Cliente</th><th>Município</th><th>Pedidos</th><th>Valor somado</th><th>Falta p/ mínimo</th></tr></thead><tbody id="pmRows"><tr><td colspan="6"><div class="pm-empty">Importe o CSV para consultar os clientes abaixo do mínimo.</div></td></tr></tbody></table></div>'+
       '</div>';
     parent.appendChild(view);
@@ -266,7 +263,7 @@
         return '<div class="pm-order"><b>Pedido '+esc(o.number)+'</b><span class="pm-type '+typeClass(o.type)+'">'+esc(o.type)+'</span><span>'+money(o.value)+(o.delivery?' • Entrega '+esc(o.delivery):'')+'</span>'+(source?'<div class="pm-order-source">'+esc(source)+'</div>':'')+'</div>';
       }).join('');
       var extra=x.fantasy && norm(x.fantasy)!==norm(x.name)?'<div class="pm-small">'+esc(x.fantasy)+'</div>':'';
-      var typeCounts=x.orders.reduce(function(acc,o){acc[o.type]=(acc[o.type]||0)+1;return acc;},{});
+      var typeCounts=(x.allOrders||x.orders).reduce(function(acc,o){acc[o.type]=(acc[o.type]||0)+1;return acc;},{});
       var typeSummary=Object.keys(typeCounts).sort().map(function(type){return '<span class="pm-type '+typeClass(type)+'">'+esc(type)+' · '+typeCounts[type]+'</span>';}).join('');
       var isOpen=opened.has(x.code);
       return '<tr class="pm-main" data-code="'+esc(x.code)+'"><td class="pm-code">'+esc(x.code)+'</td><td><div class="pm-client">'+esc(x.name||x.fantasy||'Cliente sem nome')+'</div>'+extra+'</td><td>'+esc(x.city||'—')+'</td><td><span class="pm-pill">'+x.orders.length+(x.orders.length===1?' pedido':' pedidos')+'</span> <span class="pm-small">'+(isOpen?'▲':'▼')+'</span><div class="pm-type-summary">'+typeSummary+'</div></td><td class="pm-currency">'+money(x.total)+'</td><td class="pm-gap">'+money(x.gap)+'</td></tr>'+
@@ -284,7 +281,7 @@
     document.getElementById('pmFileName').textContent='Lendo '+file.name+'...';
     try {
       if(!/\.(csv|txt)$/i.test(file.name))throw new Error('Formato não suportado. Exporte o relatório em CSV.');
-      data=analyze(await file.text());opened.clear();document.getElementById('pmTypeFilter').value='sem-venda';render();
+      data=analyze(await file.text());opened.clear();document.getElementById('pmTypeFilter').value='venda';render();
       document.getElementById('pmFileName').textContent='✓ '+file.name+'  |  '+data.pending.toLocaleString('pt-BR')+' pedidos válidos';
     } catch(e) {
       data=null;

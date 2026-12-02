@@ -242,7 +242,7 @@
       if(el.closest('#pedido-minimo'))return;
       var value=norm(el.textContent||'');
       var isSlug=value==='pedido minimo'||value==='pedido minimo modulo';
-      var isTechLine=value.indexOf('dws painel roteirizador')===0&&value.indexOf('versao operacional')>=0;
+      var isTechLine=value.length<110&&value.indexOf('dws painel roteirizador')===0&&value.indexOf('versao operacional')>=0;
       if(isSlug||isTechLine){
         if(el.style.display!=='none')el.style.setProperty('display','none','important');
         el.setAttribute('data-pm-hidden','1');
@@ -371,6 +371,12 @@
       ['dragenter','dragover'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.style.borderColor='#63b7e2';});});
       ['dragleave','drop'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.style.borderColor='';});});
       drop.addEventListener('drop',function(e){var f=e.dataTransfer&&e.dataTransfer.files;if(f&&f[0])load(f[0]);});
+    }
+    if(!window.__PM_HEADER_OBSERVER__&&typeof MutationObserver==='function'&&document.body){
+      window.__PM_HEADER_OBSERVER__=new MutationObserver(function(){
+        if(document.body.classList.contains('pm-page-active'))hideGenericTitle();
+      });
+      window.__PM_HEADER_OBSERVER__.observe(document.body,{childList:true,subtree:true,characterData:true});
     }
     if(view.classList.contains('active')){document.body.classList.add('pm-page-active');hideGenericTitle();setTimeout(hideGenericTitle,250);}
     console.info('Módulo Pedido Mínimo V1 instalado.');

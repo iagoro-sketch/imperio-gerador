@@ -186,7 +186,9 @@
       '#pedido-minimo .pm-gap{white-space:nowrap;color:#ffb36c;font-weight:900}',
       '#pedido-minimo .pm-pill{display:inline-block;border:1px solid #764f2b;background:#382817;color:#ffc58c;border-radius:30px;padding:3px 7px;font-size:9px;font-weight:900}',
       '#pedido-minimo .pm-detail td{background:#071726;padding:7px 10px}',
-      '#pedido-minimo .pm-order{display:inline-flex;align-items:center;gap:8px;border:1px solid #284660;background:#0d2337;border-radius:7px;padding:6px 8px;margin:2px;min-width:120px}',
+      '#pedido-minimo .pm-order{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #284660;background:#0d2337;border-radius:7px;padding:6px 8px;margin:2px;min-width:120px}',
+      '#pedido-minimo .pm-type-summary{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}',
+      '#pedido-minimo .pm-type-summary .pm-type{font-size:8px;padding:2px 5px}',
       '#pedido-minimo .pm-order b{font-size:10px}#pedido-minimo .pm-order span{font-size:10px;color:#96aec4}',
       '#pedido-minimo .pm-type{display:inline-block;border-radius:5px;padding:3px 6px;font-size:9px;font-weight:900;white-space:nowrap}',
       '#pedido-minimo .pm-type-venda{background:#123550;color:#9bd8ff;border:1px solid #28618a}',
@@ -264,8 +266,10 @@
         return '<div class="pm-order"><b>Pedido '+esc(o.number)+'</b><span class="pm-type '+typeClass(o.type)+'">'+esc(o.type)+'</span><span>'+money(o.value)+(o.delivery?' • Entrega '+esc(o.delivery):'')+'</span>'+(source?'<div class="pm-order-source">'+esc(source)+'</div>':'')+'</div>';
       }).join('');
       var extra=x.fantasy && norm(x.fantasy)!==norm(x.name)?'<div class="pm-small">'+esc(x.fantasy)+'</div>':'';
+      var typeCounts=x.orders.reduce(function(acc,o){acc[o.type]=(acc[o.type]||0)+1;return acc;},{});
+      var typeSummary=Object.keys(typeCounts).sort().map(function(type){return '<span class="pm-type '+typeClass(type)+'">'+esc(type)+' · '+typeCounts[type]+'</span>';}).join('');
       var isOpen=opened.has(x.code);
-      return '<tr class="pm-main" data-code="'+esc(x.code)+'"><td class="pm-code">'+esc(x.code)+'</td><td><div class="pm-client">'+esc(x.name||x.fantasy||'Cliente sem nome')+'</div>'+extra+'</td><td>'+esc(x.city||'—')+'</td><td><span class="pm-pill">'+x.orders.length+(x.orders.length===1?' pedido':' pedidos')+'</span> <span class="pm-small">'+(isOpen?'▲':'▼')+'</span></td><td class="pm-currency">'+money(x.total)+'</td><td class="pm-gap">'+money(x.gap)+'</td></tr>'+
+      return '<tr class="pm-main" data-code="'+esc(x.code)+'"><td class="pm-code">'+esc(x.code)+'</td><td><div class="pm-client">'+esc(x.name||x.fantasy||'Cliente sem nome')+'</div>'+extra+'</td><td>'+esc(x.city||'—')+'</td><td><span class="pm-pill">'+x.orders.length+(x.orders.length===1?' pedido':' pedidos')+'</span> <span class="pm-small">'+(isOpen?'▲':'▼')+'</span><div class="pm-type-summary">'+typeSummary+'</div></td><td class="pm-currency">'+money(x.total)+'</td><td class="pm-gap">'+money(x.gap)+'</td></tr>'+
       (isOpen?'<tr class="pm-detail"><td colspan="6">'+details+'</td></tr>':'');
     }).join('');
     var noneMessage=query?'Nenhum cliente corresponde à pesquisa.':'Nenhum cliente abaixo de R$ 150,00 para o tipo selecionado.';

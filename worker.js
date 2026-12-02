@@ -83,11 +83,19 @@ export default {
       headers.set('expires', '0');
 
       const shell = await asset.text();
-      const bootstrap = '<script>(function(){var write=document.write.bind(document);document.write=function(markup){var html=String(markup);if(html.indexOf("/pedido-minimo.js")<0){var tag="<"+"script src=\\"/pedido-minimo.js?v=1\\">"+"<"+"/script>";html=html.replace(/<\\/body\\s*>/i,tag+"</body>");}return write(html);};})();</script>';
-      const marker = '<script>\n(async()=>{';
-      const html = shell.includes(marker)
-        ? shell.replace(marker, bootstrap + marker)
-        : shell.replace('</body>', bootstrap + '</body>');
+      const start = shell.indexOf("const patch='");
+      const end = start >= 0 ? shell.indexOf("';", start) : -1;
+      if (start < 0 || end < 0) {
+        return new Response('Não foi possível localizar a lista de módulos do Painel Roteirizador.', {
+          status: 500,
+          headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      const patchTag = '<script src="/pedido-minimo.js?v=2"><\\/script>';
+      const patch = shell.slice(start, end);
+      const html = patch.includes('/pedido-minimo.js')
+        ? shell
+        : shell.slice(0, end) + patchTag + shell.slice(end);
 
       return new Response(html, {
         status: asset.status,

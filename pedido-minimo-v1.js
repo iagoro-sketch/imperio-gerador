@@ -240,9 +240,18 @@
     var button=nav.querySelector('button[data-view="pedido-minimo"]');
     if(!button){
       button=document.createElement('button');
-      var sample=nav.querySelector('button[data-view]');if(sample)button.className=sample.className.replace(/\bactive\b/g,'').trim();
-      button.type='button';button.dataset.view='pedido-minimo';button.textContent='Pedido mínimo';
-      button.title='Conferir clientes abaixo de R$ 150,00';nav.appendChild(button);
+      var sample=nav.querySelector('button[data-view]');
+      if(sample){
+        button.className=sample.className.replace(/\bactive\b/g,'').trim();
+        var clonedMarkup=sample.innerHTML;
+        button.innerHTML=clonedMarkup.replace(/Visão Geral/i,'Pedido mínimo');
+        if(norm(button.textContent).indexOf('pedido minimo')<0)button.textContent='Pedido mínimo';
+      }else{
+        button.textContent='Pedido mínimo';
+      }
+      button.type='button';button.dataset.view='pedido-minimo';
+      button.title='Conferir clientes abaixo de R$ 150,00';
+      if(sample&&sample.parentNode)sample.parentNode.insertBefore(button,sample.nextSibling);else nav.appendChild(button);
     }
     if(!button.dataset.pmBound){
       button.dataset.pmBound='1';button.addEventListener('click',function(){activate(view,button,nav);});

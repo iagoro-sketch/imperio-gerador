@@ -19,6 +19,29 @@
   }
   function money(v) { return Number(v || 0).toLocaleString('pt-BR', {style:'currency',currency:'BRL'}); }
 
+  function classifyOrder(row, columns) {
+    var movement = columns.movement >= 0 ? norm(row[columns.movement]) : '';
+    var operation = columns.operation >= 0 ? norm(row[columns.operation]) : '';
+    var orderType = columns.orderType >= 0 ? norm(row[columns.orderType]) : '';
+
+    // A classificação usa os campos oficiais de movimento/operação do CORA.
+    // TROCA tem prioridade sobre REPOSIÇÃO porque alguns pedidos de reposição
+    // carregam operações de troca de produto impróprio/inversão.
+    if (movement.indexOf('bonificacao') >= 0 || operation.indexOf('bonif') >= 0 || orderType.indexOf('bonif') >= 0) return 'BONIFICAÇÃO';
+    if (movement === 'troca' || operation.indexOf('troca') >= 0) return 'TROCA';
+    if (movement.indexOf('simples remessa') >= 0 || orderType.indexOf('reposicao') >= 0 || operation.indexOf('reposicao') >= 0) return 'REPOSIÇÃO';
+    if (movement.indexOf('venda') >= 0 || operation.indexOf('venda') >= 0) return 'VENDA';
+    return 'NÃO IDENTIFICADO';
+  }
+
+  function typeClass(type) {
+    if (type === 'VENDA') return 'pm-type-venda';
+    if (type === 'BONIFICAÇÃO') return 'pm-type-bonificacao';
+    if (type === 'TROCA') return 'pm-type-troca';
+    if (type === 'REPOSIÇÃO') return 'pm-type-reposicao';
+    return 'pm-type-unknown';
+  }
+
   function parseCSV(input) {
     var first = String(input || '').replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] || '';
     var counts = {';':0, ',':0, '\t':0}, quoted = false;
@@ -61,11 +84,17 @@
       fantasy:col(h,['Nome fantasia','Fantasia']),
       city:col(h,['Desc. município','Município','Cidade']),
       seller:col(h,['Nome vendedor','Vendedor']),
-      delivery:col(h,['Data entrega','Data de entrega'])
+      delivery:col(h,['Data entrega','Data de entrega']),
+      orderType:col(h,['Tipo pedido','Tipo de pedido']),
+      operation:col(h,['Desc. operação','Descrição operação','Operação']),
+      movement:col(h,['Desc. tipo movimento','Descrição tipo movimento','Tipo movimento'])
     };
     var required=['status','client','order','value'];
     var missing=required.filter(function(k){return c[k]<0;});
     if(missing.length) throw new Error('Não encontrei as colunas obrigatórias: Situação pedido, Cód. cliente, Número pedido e Valor total.');
+    if(c.orderType<0 && c.operation<0 && c.movement<0) {
+      throw new Error('O relatório não possui as colunas de classificação: Tipo pedido, Desc. operação ou Desc. tipo movimento.');
+    }
     var clients=new Map(), seen=new Set(), ignored=0, count=0;
     rows.slice(1).forEach(function(r){
       if(norm(r[c.status]).replace(/\s+/g,'_')!=='aguardando_roteirizacao'){ignored++;return;}
@@ -77,25 +106,51 @@
       var v=brMoney(r[c.value]), x=clients.get(code);
       if(!x){
         x={code:code,name:c.name>=0?txt(r[c.name]):'',fantasy:c.fantasy>=0?txt(r[c.fantasy]):'',
-          city:c.city>=0?txt(r[c.city]):'',seller:c.seller>=0?txt(r[c.seller]):'',orders:[],total:0};
+          city:c.city>=0?txt(r[c.city]):'',seller:c.seller>=0?txt(r[c.seller]):'',orders:[]};
         clients.set(code,x);
       }
-      x.orders.push({number:order,value:v,delivery:c.delivery>=0?txt(r[c.delivery]):''});
-      x.total=Math.round((x.total+v+Number.EPSILON)*100)/100;
+      x.orders.push({
+        number:order,
+        value:v,
+        delivery:c.delivery>=0?txt(r[c.delivery]):'',
+        type:classifyOrder(r,c),
+        operation:c.operation>=0?txt(r[c.operation]):'',
+        movement:c.movement>=0?txt(r[c.movement]):''
+      });
       count++;
     });
     var all=Array.from(clients.values());
     all.forEach(function(x){
       x.orders.sort(function(a,b){return a.number.localeCompare(b.number,'pt-BR',{numeric:true});});
-      x.gap=Math.max(0,Math.round((LIMIT-x.total+Number.EPSILON)*100)/100);
-      x.below=x.total<LIMIT;
     });
-    var below=all.filter(function(x){return x.below;});
+    return {all:all,pending:count,ignored:ignored};
+  }
+
+  function filteredData() {
+    var mode=document.getElementById('pmTypeFilter')?.value || 'todos';
+    function accepts(order) {
+      if(mode==='todos') return true;
+      if(mode==='sem-venda') return order.type!=='VENDA';
+      if(mode==='venda') return order.type==='VENDA';
+      if(mode==='bonificacao') return order.type==='BONIFICAÇÃO';
+      if(mode==='troca') return order.type==='TROCA';
+      if(mode==='reposicao') return order.type==='REPOSIÇÃO';
+      if(mode==='nao-identificado') return order.type==='NÃO IDENTIFICADO';
+      return true;
+    }
+    var below=(data?.all||[]).map(function(client){
+      var orders=client.orders.filter(accepts);
+      var total=Math.round((orders.reduce(function(sum,o){return sum+o.value;},0)+Number.EPSILON)*100)/100;
+      var gap=Math.max(0,Math.round((LIMIT-total+Number.EPSILON)*100)/100);
+      return Object.assign({},client,{orders:orders,total:total,gap:gap});
+    }).filter(function(client){return client.orders.length>0 && client.total<LIMIT;});
     below.sort(function(a,b){return a.total-b.total||a.name.localeCompare(b.name,'pt-BR');});
-    return {all:all,below:below,pending:count,ignored:ignored,
+    return {
+      below:below,
       orderCount:below.reduce(function(n,x){return n+x.orders.length;},0),
       belowValue:below.reduce(function(n,x){return n+x.total;},0),
-      gap:below.reduce(function(n,x){return n+x.gap;},0)};
+      gap:below.reduce(function(n,x){return n+x.gap;},0)
+    };
   }
 
   function installStyle() {
@@ -117,7 +172,8 @@
       '#pedido-minimo .pm-label{font-size:9px;color:#8fa8c1;text-transform:uppercase;font-weight:800;letter-spacing:.05em}',
       '#pedido-minimo .pm-value{font-size:20px;line-height:1.1;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}',
       '#pedido-minimo .pm-filter{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 8px}',
-      '#pedido-minimo .pm-search{width:min(440px,100%);box-sizing:border-box;border:1px solid #2b4b67;background:#071727;color:#eef5fc;border-radius:8px;padding:9px 11px;font-size:11px}',
+      '#pedido-minimo .pm-search{flex:1 1 300px;width:min(440px,100%);box-sizing:border-box;border:1px solid #2b4b67;background:#071727;color:#eef5fc;border-radius:8px;padding:9px 11px;font-size:11px}',
+      '#pedido-minimo .pm-select{flex:0 1 250px;min-width:210px;box-sizing:border-box;border:1px solid #2b4b67;background:#071727;color:#eef5fc;border-radius:8px;padding:9px 11px;font-size:11px}',
       '#pedido-minimo .pm-count{font-size:10px;color:#91a9bf}',
       '#pedido-minimo .pm-tablebox{overflow:auto;border:1px solid #24435f;border-radius:10px;background:#0a1b2c}',
       '#pedido-minimo table{width:100%;min-width:760px;border-collapse:collapse}',
@@ -132,6 +188,13 @@
       '#pedido-minimo .pm-detail td{background:#071726;padding:7px 10px}',
       '#pedido-minimo .pm-order{display:inline-flex;align-items:center;gap:8px;border:1px solid #284660;background:#0d2337;border-radius:7px;padding:6px 8px;margin:2px;min-width:120px}',
       '#pedido-minimo .pm-order b{font-size:10px}#pedido-minimo .pm-order span{font-size:10px;color:#96aec4}',
+      '#pedido-minimo .pm-type{display:inline-block;border-radius:5px;padding:3px 6px;font-size:9px;font-weight:900;white-space:nowrap}',
+      '#pedido-minimo .pm-type-venda{background:#123550;color:#9bd8ff;border:1px solid #28618a}',
+      '#pedido-minimo .pm-type-bonificacao{background:#302044;color:#d8b5ff;border:1px solid #65468c}',
+      '#pedido-minimo .pm-type-troca{background:#432b19;color:#ffc58c;border:1px solid #84542e}',
+      '#pedido-minimo .pm-type-reposicao{background:#12382f;color:#91e4c6;border:1px solid #276e59}',
+      '#pedido-minimo .pm-type-unknown{background:#353b44;color:#d1dae3;border:1px solid #5c6875}',
+      '#pedido-minimo .pm-order-source{display:block;flex-basis:100%;font-size:9px;color:#829cb4;margin-top:3px}',
       '#pedido-minimo .pm-empty{text-align:center;padding:22px;color:#9bb2c8;font-size:11px}',
       '#pedido-minimo .pm-error{display:none;background:#3a1c24;color:#ffb8be;border:1px solid #8a4147;border-radius:8px;padding:9px;margin:8px 0;font-size:10px}',
       '@media(max-width:1000px){#pedido-minimo .pm-cards{grid-template-columns:repeat(2,minmax(0,1fr));}}',
@@ -158,7 +221,7 @@
           '<div class="pm-card"><div class="pm-label">Valor acumulado</div><div class="pm-value" id="pmTotal">—</div></div>'+
           '<div class="pm-card"><div class="pm-label">Falta total</div><div class="pm-value" id="pmGap">—</div></div>'+
         '</div>'+
-        '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><span class="pm-count" id="pmCount">Importe um relatório para iniciar.</span></div>'+
+        '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><select class="pm-select" id="pmTypeFilter" aria-label="Filtrar por tipo de pedido" disabled><option value="todos">Todos os tipos</option><option value="sem-venda">Excluir VENDA</option><option value="venda">Somente VENDA</option><option value="bonificacao">Somente BONIFICAÇÃO</option><option value="troca">Somente TROCA</option><option value="reposicao">Somente REPOSIÇÃO</option><option value="nao-identificado">Não identificados</option></select><span class="pm-count" id="pmCount">Importe um relatório para iniciar.</span></div>'+
         '<div class="pm-tablebox"><table><thead><tr><th>Código</th><th>Cliente</th><th>Município</th><th>Pedidos</th><th>Valor somado</th><th>Falta p/ mínimo</th></tr></thead><tbody id="pmRows"><tr><td colspan="6"><div class="pm-empty">Importe o CSV para consultar os clientes abaixo do mínimo.</div></td></tr></tbody></table></div>'+
       '</div>';
     parent.appendChild(view);
@@ -182,25 +245,31 @@
 
   function render() {
     if(!data)return;
+    var viewData=filteredData();
     var query=norm(document.getElementById('pmSearch').value);
-    var rows=data.below.filter(function(x){
+    var rows=viewData.below.filter(function(x){
       return !query || [x.code,x.name,x.fantasy,x.city,x.seller,x.orders.map(function(o){return o.number;}).join(' ')].some(function(v){return norm(v).indexOf(query)>=0;});
     });
-    document.getElementById('pmCustomers').textContent=data.below.length.toLocaleString('pt-BR');
-    document.getElementById('pmOrders').textContent=data.orderCount.toLocaleString('pt-BR');
-    document.getElementById('pmTotal').textContent=money(data.belowValue);
-    document.getElementById('pmGap').textContent=money(data.gap);
+    document.getElementById('pmCustomers').textContent=viewData.below.length.toLocaleString('pt-BR');
+    document.getElementById('pmOrders').textContent=viewData.orderCount.toLocaleString('pt-BR');
+    document.getElementById('pmTotal').textContent=money(viewData.belowValue);
+    document.getElementById('pmGap').textContent=money(viewData.gap);
     document.getElementById('pmSearch').disabled=false;
-    document.getElementById('pmExport').disabled=!data.below.length;
-    document.getElementById('pmCount').textContent=rows.length.toLocaleString('pt-BR')+' cliente(s)';
+    document.getElementById('pmTypeFilter').disabled=false;
+    document.getElementById('pmExport').disabled=!viewData.below.length;
+    document.getElementById('pmCount').textContent=rows.length.toLocaleString('pt-BR')+' de '+viewData.below.length.toLocaleString('pt-BR')+' cliente(s)';
     var html=rows.map(function(x){
-      var details=x.orders.map(function(o){return '<div class="pm-order"><b>Pedido '+esc(o.number)+'</b><span>'+money(o.value)+(o.delivery?' • Entrega '+esc(o.delivery):'')+'</span></div>';}).join('');
+      var details=x.orders.map(function(o){
+        var source=[o.operation,o.movement].filter(Boolean).join(' • ');
+        return '<div class="pm-order"><b>Pedido '+esc(o.number)+'</b><span class="pm-type '+typeClass(o.type)+'">'+esc(o.type)+'</span><span>'+money(o.value)+(o.delivery?' • Entrega '+esc(o.delivery):'')+'</span>'+(source?'<div class="pm-order-source">'+esc(source)+'</div>':'')+'</div>';
+      }).join('');
       var extra=x.fantasy && norm(x.fantasy)!==norm(x.name)?'<div class="pm-small">'+esc(x.fantasy)+'</div>':'';
       var isOpen=opened.has(x.code);
       return '<tr class="pm-main" data-code="'+esc(x.code)+'"><td class="pm-code">'+esc(x.code)+'</td><td><div class="pm-client">'+esc(x.name||x.fantasy||'Cliente sem nome')+'</div>'+extra+'</td><td>'+esc(x.city||'—')+'</td><td><span class="pm-pill">'+x.orders.length+(x.orders.length===1?' pedido':' pedidos')+'</span> <span class="pm-small">'+(isOpen?'▲':'▼')+'</span></td><td class="pm-currency">'+money(x.total)+'</td><td class="pm-gap">'+money(x.gap)+'</td></tr>'+
       (isOpen?'<tr class="pm-detail"><td colspan="6">'+details+'</td></tr>':'');
     }).join('');
-    document.getElementById('pmRows').innerHTML=html||'<tr><td colspan="6"><div class="pm-empty">'+(query?'Nenhum cliente corresponde à pesquisa.':'Nenhum cliente abaixo de R$ 150,00 neste relatório.')+'</div></td></tr>';
+    var noneMessage=query?'Nenhum cliente corresponde à pesquisa.':'Nenhum cliente abaixo de R$ 150,00 para o tipo selecionado.';
+    document.getElementById('pmRows').innerHTML=html||'<tr><td colspan="6"><div class="pm-empty">'+noneMessage+'</div></td></tr>';
   }
 
   function error(message) {var e=document.getElementById('pmError');e.textContent=message;e.style.display='block';}
@@ -211,12 +280,12 @@
     document.getElementById('pmFileName').textContent='Lendo '+file.name+'...';
     try {
       if(!/\.(csv|txt)$/i.test(file.name))throw new Error('Formato não suportado. Exporte o relatório em CSV.');
-      data=analyze(await file.text());opened.clear();render();
+      data=analyze(await file.text());opened.clear();document.getElementById('pmTypeFilter').value='todos';render();
       document.getElementById('pmFileName').textContent='✓ '+file.name+'  |  '+data.pending.toLocaleString('pt-BR')+' pedidos válidos';
     } catch(e) {
       data=null;
       ['pmCustomers','pmOrders','pmTotal','pmGap'].forEach(function(id){document.getElementById(id).textContent='—';});
-      document.getElementById('pmSearch').disabled=true;document.getElementById('pmExport').disabled=true;
+      document.getElementById('pmSearch').disabled=true;document.getElementById('pmTypeFilter').disabled=true;document.getElementById('pmExport').disabled=true;
       document.getElementById('pmRows').innerHTML='<tr><td colspan="7"><div class="pm-empty">Não foi possível processar o arquivo.</div></td></tr>';
       document.getElementById('pmFileName').textContent='Falha ao carregar arquivo.';
       error(e.message||String(e));
@@ -225,10 +294,13 @@
   function csvCell(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}
   function exportCSV() {
     if(!data)return;
-    var header=['Cód. cliente','Nome cliente','Nome fantasia','Município','Vendedor','Quantidade pedidos','Números pedidos','Valor acumulado','Valor mínimo','Falta para mínimo'];
+    var viewData=filteredData();
+    var header=['Cód. cliente','Nome cliente','Nome fantasia','Município','Vendedor','Quantidade pedidos','Tipos de pedido','Pedidos / tipo','Valor acumulado','Valor mínimo','Falta para mínimo'];
     var lines=[header.map(csvCell).join(';')];
-    data.below.forEach(function(x){
-      lines.push([x.code,x.name,x.fantasy,x.city,x.seller,x.orders.length,x.orders.map(function(o){return o.number;}).join(', '),
+    viewData.below.forEach(function(x){
+      var types=[...new Set(x.orders.map(function(o){return o.type;}))].join(', ');
+      var orders=x.orders.map(function(o){return o.number+' ('+o.type+')';}).join(', ');
+      lines.push([x.code,x.name,x.fantasy,x.city,x.seller,x.orders.length,types,orders,
         x.total.toFixed(2).replace('.',','),LIMIT.toFixed(2).replace('.',','),x.gap.toFixed(2).replace('.',',')].map(csvCell).join(';'));
     });
     var blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
@@ -271,6 +343,7 @@
       document.getElementById('pmSelect').addEventListener('click',choose);
       input.addEventListener('change',function(){if(input.files&&input.files[0])load(input.files[0]);input.value='';});
       document.getElementById('pmSearch').addEventListener('input',render);
+      document.getElementById('pmTypeFilter').addEventListener('change',function(){opened.clear();render();});
       document.getElementById('pmExport').addEventListener('click',exportCSV);
       document.getElementById('pmRows').addEventListener('click',function(e){
         var row=e.target.closest&&e.target.closest('tr.pm-main');if(!row)return;

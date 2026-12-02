@@ -48,6 +48,7 @@ export class KpiStore {
   }
 }
 
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -63,13 +64,37 @@ export default {
       });
     }
 
+    if (url.pathname === '/pedido-minimo.js') {
+      const upstream = await fetch('https://raw.githubusercontent.com/iagoro-sketch/imperio-gerador/main/pedido-minimo-v1.js');
+      if (!upstream.ok) {
+        return new Response('Módulo Pedido Mínimo indisponível.', {
+          status: 502,
+          headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      return new Response(upstream.body, {
+        headers: {
+          'content-type': 'application/javascript; charset=utf-8',
+          'cache-control': 'no-store'
+        }
+      });
+    }
+
     const asset = await env.ASSETS.fetch(request);
     if (url.pathname === '/' || url.pathname === '/index.html') {
       const headers = new Headers(asset.headers);
       headers.set('cache-control', 'no-store, no-cache, must-revalidate');
       headers.set('pragma', 'no-cache');
       headers.set('expires', '0');
-      return new Response(asset.body, {
+
+      const shell = await asset.text();
+      const bootstrap = '<script>(function(){var write=document.write.bind(document);document.write=function(markup){var html=String(markup);if(html.indexOf("/pedido-minimo.js")<0){var tag="<"+"script src=\\"/pedido-minimo.js?v=1\\">"+"<"+"/script>";html=html.replace(/<\\/body\\s*>/i,tag+"</body>");}return write(html);};})();</script>';
+      const marker = '<script>\n(async()=>{';
+      const html = shell.includes(marker)
+        ? shell.replace(marker, bootstrap + marker)
+        : shell.replace('</body>', bootstrap + '</body>');
+
+      return new Response(html, {
         status: asset.status,
         statusText: asset.statusText,
         headers

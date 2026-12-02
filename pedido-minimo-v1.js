@@ -223,7 +223,7 @@
           '<div class="pm-card"><div class="pm-label">Valor acumulado</div><div class="pm-value" id="pmTotal">—</div></div>'+
           '<div class="pm-card"><div class="pm-label">Falta total</div><div class="pm-value" id="pmGap">—</div></div>'+
         '</div>'+
-        '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><select class="pm-select" id="pmTypeFilter" aria-label="Filtrar por tipo de pedido" disabled><option value="todos">Todos os tipos</option><option value="sem-venda">Excluir VENDA</option><option value="venda">Somente VENDA</option><option value="bonificacao">Somente BONIFICAÇÃO</option><option value="troca">Somente TROCA</option><option value="reposicao">Somente REPOSIÇÃO</option><option value="nao-identificado">Não identificados</option></select><span class="pm-count" id="pmCount">Importe um relatório para iniciar.</span></div>'+
+        '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><select class="pm-select" id="pmTypeFilter" aria-label="Filtrar por tipo de pedido" disabled><option value="todos">Todos os tipos</option><option value="sem-venda" selected>Excluir VENDA</option><option value="venda">Somente VENDA</option><option value="bonificacao">Somente BONIFICAÇÃO</option><option value="troca">Somente TROCA</option><option value="reposicao">Somente REPOSIÇÃO</option><option value="nao-identificado">Não identificados</option></select><span class="pm-count" id="pmCount">Importe um relatório para iniciar.</span></div>'+
         '<div class="pm-tablebox"><table><thead><tr><th>Código</th><th>Cliente</th><th>Município</th><th>Pedidos</th><th>Valor somado</th><th>Falta p/ mínimo</th></tr></thead><tbody id="pmRows"><tr><td colspan="6"><div class="pm-empty">Importe o CSV para consultar os clientes abaixo do mínimo.</div></td></tr></tbody></table></div>'+
       '</div>';
     parent.appendChild(view);
@@ -284,7 +284,7 @@
     document.getElementById('pmFileName').textContent='Lendo '+file.name+'...';
     try {
       if(!/\.(csv|txt)$/i.test(file.name))throw new Error('Formato não suportado. Exporte o relatório em CSV.');
-      data=analyze(await file.text());opened.clear();document.getElementById('pmTypeFilter').value='todos';render();
+      data=analyze(await file.text());opened.clear();document.getElementById('pmTypeFilter').value='sem-venda';render();
       document.getElementById('pmFileName').textContent='✓ '+file.name+'  |  '+data.pending.toLocaleString('pt-BR')+' pedidos válidos';
     } catch(e) {
       data=null;

@@ -1,3 +1,5 @@
+import { pedidoMinimoJs } from './pedido-minimo-worker.js';
+
 export class KpiStore {
   constructor(state, env) {
     this.state = state;
@@ -65,14 +67,7 @@ export default {
     }
 
     if (url.pathname === '/pedido-minimo.js') {
-      const upstream = await fetch('https://raw.githubusercontent.com/iagoro-sketch/imperio-gerador/main/pedido-minimo-v1.js');
-      if (!upstream.ok) {
-        return new Response('Módulo Pedido Mínimo indisponível.', {
-          status: 502,
-          headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
-        });
-      }
-      return new Response(upstream.body, {
+      return new Response(pedidoMinimoJs, {
         headers: {
           'content-type': 'application/javascript; charset=utf-8',
           'cache-control': 'no-store'

@@ -134,12 +134,29 @@
       troca:'TROCA',
       reposicao:'REPOSIÇÃO'
     }[mode] || 'VENDA';
+
+    // A VENDA é obrigatória para todos os clientes analisados.
+    // O mínimo é calculado pela soma de TODOS os pedidos válidos do cliente,
+    // independentemente do tipo selecionado no filtro.
+    // O filtro apenas exige que o cliente também possua o tipo escolhido;
+    // ele nunca retira pedidos da soma nem do detalhamento.
     var below=(data?.all||[]).map(function(client){
-      var orders=client.orders.filter(function(order){return order.type===selectedType;});
+      var orders=client.orders;
+      var hasSale=orders.some(function(order){return order.type==='VENDA';});
+      var matchesSelectedType=orders.some(function(order){return order.type===selectedType;});
       var total=Math.round((orders.reduce(function(sum,o){return sum+o.value;},0)+Number.EPSILON)*100)/100;
       var gap=Math.max(0,Math.round((LIMIT-total+Number.EPSILON)*100)/100);
-      return Object.assign({},client,{orders:orders,allOrders:client.orders,total:total,gap:gap});
-    }).filter(function(client){return client.orders.length>0 && client.total<LIMIT;});
+      return Object.assign({},client,{
+        orders:orders,
+        allOrders:orders,
+        total:total,
+        gap:gap,
+        hasSale:hasSale,
+        matchesSelectedType:matchesSelectedType
+      });
+    }).filter(function(client){
+      return client.hasSale && client.matchesSelectedType && client.total<LIMIT;
+    });
     below.sort(function(a,b){return a.total-b.total||a.name.localeCompare(b.name,'pt-BR');});
     return {
       below:below,

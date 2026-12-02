@@ -162,7 +162,6 @@
       below:below,
       orderCount:below.reduce(function(n,x){return n+x.orders.length;},0),
       belowValue:below.reduce(function(n,x){return n+x.total;},0),
-      gap:below.reduce(function(n,x){return n+x.gap;},0),
       selectedType:selectedType
     };
   }
@@ -184,7 +183,7 @@
       '#pedido-minimo .pm-btn:disabled{opacity:.4;cursor:not-allowed}',
       '#pedido-minimo .pm-upload{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:38px;box-sizing:border-box;border:1px solid #223e56;background:rgba(11,29,46,.72);padding:7px 12px;border-radius:9px;margin:0 0 12px}',
       '#pedido-minimo .pm-fileinfo{font-size:11px;color:#a9bdcf;min-width:0;overflow-wrap:anywhere}',
-      '#pedido-minimo .pm-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 12px}',
+      '#pedido-minimo .pm-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}',
       '#pedido-minimo .pm-card{height:68px!important;min-height:68px!important;max-height:68px!important;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(145deg,#10263a,#0b1d2d);border:1px solid #24445e;border-radius:11px;padding:9px 13px!important;overflow:hidden}',
       '#pedido-minimo .pm-label{font-size:9px;line-height:1.2;color:#91a9bd;text-transform:uppercase;font-weight:800;letter-spacing:.055em}',
       '#pedido-minimo .pm-value{font-size:21px;line-height:1.1;font-weight:800;color:#f2f7fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}',
@@ -241,7 +240,6 @@
           '<div class="pm-card"><div class="pm-label">Clientes abaixo</div><div class="pm-value" id="pmCustomers">—</div></div>'+
           '<div class="pm-card"><div class="pm-label">Pedidos envolvidos</div><div class="pm-value" id="pmOrders">—</div></div>'+
           '<div class="pm-card"><div class="pm-label">Valor acumulado</div><div class="pm-value" id="pmTotal">—</div></div>'+
-          '<div class="pm-card"><div class="pm-label">Falta para R$ 150</div><div class="pm-value" id="pmGap">—</div></div>'+
         '</div>'+
         '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><select class="pm-select" id="pmTypeFilter" aria-label="Tipo de pedido" disabled><option value="venda" selected>VENDA</option><option value="bonificacao">BONIFICAÇÃO</option><option value="troca">TROCA</option><option value="reposicao">REPOSIÇÃO</option></select><span class="pm-count" id="pmCount">Importe um relatório</span></div>'+
         '<div class="pm-tablebox"><table><thead><tr><th>Código</th><th>Cliente</th><th>Município</th><th>Pedidos</th><th>Valor somado</th><th>Falta p/ mínimo</th></tr></thead><tbody id="pmRows"><tr><td colspan="6"><div class="pm-empty">Importe um relatório para consultar os clientes abaixo do mínimo.</div></td></tr></tbody></table></div>'+
@@ -286,7 +284,6 @@
     document.getElementById('pmCustomers').textContent=viewData.below.length.toLocaleString('pt-BR');
     document.getElementById('pmOrders').textContent=viewData.orderCount.toLocaleString('pt-BR');
     document.getElementById('pmTotal').textContent=money(viewData.belowValue);
-    document.getElementById('pmGap').textContent=money(viewData.gap);
     document.getElementById('pmSearch').disabled=false;
     document.getElementById('pmTypeFilter').disabled=false;
     document.getElementById('pmExport').disabled=!viewData.below.length;
@@ -319,7 +316,7 @@
       document.getElementById('pmFileName').textContent='✓ '+file.name+'  |  '+data.pending.toLocaleString('pt-BR')+' pedidos válidos';
     } catch(e) {
       data=null;
-      ['pmCustomers','pmOrders','pmTotal','pmGap'].forEach(function(id){document.getElementById(id).textContent='—';});
+      ['pmCustomers','pmOrders','pmTotal'].forEach(function(id){document.getElementById(id).textContent='—';});
       document.getElementById('pmSearch').disabled=true;document.getElementById('pmTypeFilter').disabled=true;document.getElementById('pmExport').disabled=true;
       document.getElementById('pmRows').innerHTML='<tr><td colspan="7"><div class="pm-empty">Não foi possível processar o arquivo.</div></td></tr>';
       document.getElementById('pmFileName').textContent='Falha ao carregar arquivo.';

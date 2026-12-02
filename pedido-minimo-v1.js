@@ -154,36 +154,42 @@
     if(document.getElementById('pmStyles'))return;
     var s=document.createElement('style');s.id='pmStyles';
     s.textContent=[
-      '#pedido-minimo .pm-wrap{padding:16px 22px 24px;max-width:1600px;margin:auto;color:#eaf2fb}',
-      '#pedido-minimo .pm-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}',
-      '#pedido-minimo .pm-title{font-size:22px;font-weight:900;margin:0 0 3px}',
-      '#pedido-minimo .pm-sub{font-size:11px;color:#9db2c8;line-height:1.4}',
-      '#pedido-minimo .pm-actions{display:flex;gap:7px;flex-wrap:wrap}',
-      '#pedido-minimo .pm-btn{border:1px solid #31536f;border-radius:8px;background:#112a41;color:#eaf3fc;padding:8px 12px;font-weight:800;font-size:11px;cursor:pointer}',
-      '#pedido-minimo .pm-btn.main{background:#145b80;border-color:#2679a4}',
+      '#pedido-minimo{width:100%;box-sizing:border-box}',
+      '#pedido-minimo .pm-wrap{width:100%;max-width:1500px;margin:0 auto;padding:10px 22px 28px;box-sizing:border-box;color:#eaf2fb}',
+      '#pedido-minimo .pm-head{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:0 0 16px}',
+      '#pedido-minimo .pm-title{font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.025em;margin:0 0 5px;color:#f3f7fb}',
+      '#pedido-minimo .pm-sub{font-size:12px;line-height:1.45;color:#9bb0c4;margin:0}',
+      '#pedido-minimo .pm-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '#pedido-minimo .pm-btn{border:1px solid #294963;border-radius:9px;background:#10263a;color:#eaf3fc;padding:9px 14px;font-weight:700;font-size:12px;cursor:pointer;transition:background .15s,border-color .15s}',
+      '#pedido-minimo .pm-btn:hover{background:#173852;border-color:#47718f}',
+      '#pedido-minimo .pm-btn.main{background:#17658c;border-color:#267fa8;color:#fff}',
+      '#pedido-minimo .pm-btn.main:hover{background:#1b769f}',
       '#pedido-minimo .pm-btn:disabled{opacity:.4;cursor:not-allowed}',
-      '#pedido-minimo .pm-upload{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #294963;background:#0b2034;padding:8px 11px;border-radius:9px;margin:10px 0}',
-      '#pedido-minimo .pm-fileinfo{font-size:11px;color:#9db2c8;min-width:0;overflow-wrap:anywhere}',
-      '#pedido-minimo .pm-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:10px 0}',
-      '#pedido-minimo .pm-card{height:72px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;background:#0b1d30;border:1px solid #23435f;border-radius:10px;padding:9px 12px}',
-      '#pedido-minimo .pm-label{font-size:9px;color:#8fa8c1;text-transform:uppercase;font-weight:800;letter-spacing:.05em}',
-      '#pedido-minimo .pm-value{font-size:20px;line-height:1.1;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}',
-      '#pedido-minimo .pm-filter{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 8px}',
-      '#pedido-minimo .pm-search{flex:1 1 300px;width:min(440px,100%);box-sizing:border-box;border:1px solid #2b4b67;background:#071727;color:#eef5fc;border-radius:8px;padding:9px 11px;font-size:11px}',
-      '#pedido-minimo .pm-select{flex:0 1 250px;min-width:210px;box-sizing:border-box;border:1px solid #2b4b67;background:#071727;color:#eef5fc;border-radius:8px;padding:9px 11px;font-size:11px}',
-      '#pedido-minimo .pm-count{font-size:10px;color:#91a9bf}',
-      '#pedido-minimo .pm-tablebox{overflow:auto;border:1px solid #24435f;border-radius:10px;background:#0a1b2c}',
-      '#pedido-minimo table{width:100%;min-width:760px;border-collapse:collapse}',
-      '#pedido-minimo th{background:#122a40;color:#9fb8ce;text-align:left;font-size:9px;text-transform:uppercase;padding:9px 10px;border-bottom:1px solid #294964;white-space:nowrap}',
-      '#pedido-minimo td{padding:8px 10px;border-bottom:1px solid #203c54;font-size:11px;vertical-align:middle}',
-      '#pedido-minimo tr.pm-main{cursor:pointer}#pedido-minimo tr.pm-main:hover{background:#102b41}',
-      '#pedido-minimo .pm-code{color:#91c9e8;font-weight:900;white-space:nowrap}',
-      '#pedido-minimo .pm-client{font-weight:800}#pedido-minimo .pm-small{font-size:9px;color:#8ea7bd;margin-top:2px}',
-      '#pedido-minimo .pm-currency{white-space:nowrap;font-weight:900;font-variant-numeric:tabular-nums}',
-      '#pedido-minimo .pm-gap{white-space:nowrap;color:#ffb36c;font-weight:900}',
-      '#pedido-minimo .pm-pill{display:inline-block;border:1px solid #764f2b;background:#382817;color:#ffc58c;border-radius:30px;padding:3px 7px;font-size:9px;font-weight:900}',
-      '#pedido-minimo .pm-detail td{background:#071726;padding:7px 10px}',
-      '#pedido-minimo .pm-order{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #284660;background:#0d2337;border-radius:7px;padding:6px 8px;margin:2px;min-width:120px}',
+      '#pedido-minimo .pm-upload{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:38px;box-sizing:border-box;border:1px solid #223e56;background:rgba(11,29,46,.72);padding:7px 12px;border-radius:9px;margin:0 0 12px}',
+      '#pedido-minimo .pm-fileinfo{font-size:11px;color:#a9bdcf;min-width:0;overflow-wrap:anywhere}',
+      '#pedido-minimo .pm-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 12px}',
+      '#pedido-minimo .pm-card{height:68px!important;min-height:68px!important;max-height:68px!important;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(145deg,#10263a,#0b1d2d);border:1px solid #24445e;border-radius:11px;padding:9px 13px!important;overflow:hidden}',
+      '#pedido-minimo .pm-label{font-size:9px;line-height:1.2;color:#91a9bd;text-transform:uppercase;font-weight:800;letter-spacing:.055em}',
+      '#pedido-minimo .pm-value{font-size:21px;line-height:1.1;font-weight:800;color:#f2f7fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}',
+      '#pedido-minimo .pm-filter{display:flex;align-items:center;gap:9px;margin:0 0 10px;width:100%}',
+      '#pedido-minimo .pm-search{flex:1 1 auto;min-width:160px;width:auto;box-sizing:border-box;border:1px solid #294963;background:#081827;color:#eef5fc;border-radius:9px;padding:10px 13px;font-size:12px;outline:none}',
+      '#pedido-minimo .pm-search:focus{border-color:#4384a7;box-shadow:0 0 0 2px rgba(67,132,167,.14)}',
+      '#pedido-minimo .pm-select{flex:0 0 230px;width:230px;min-width:180px;box-sizing:border-box;border:1px solid #294963;background:#081827;color:#eef5fc;border-radius:9px;padding:10px 12px;font-size:12px;outline:none}',
+      '#pedido-minimo .pm-count{flex:0 0 auto;font-size:10px;color:#91a9bf;white-space:nowrap;text-align:right}',
+      '#pedido-minimo .pm-tablebox{overflow:auto;border:1px solid #223f58;border-radius:11px;background:rgba(8,24,39,.78)}',
+      '#pedido-minimo table{width:100%;min-width:800px;border-collapse:collapse}',
+      '#pedido-minimo th{background:#10283d;color:#9fb6ca;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.045em;font-weight:800;padding:10px 12px;border-bottom:1px solid #294963;white-space:nowrap}',
+      '#pedido-minimo td{padding:9px 12px;border-bottom:1px solid rgba(42,68,91,.7);font-size:11px;vertical-align:middle}',
+      '#pedido-minimo tr.pm-main{cursor:pointer;transition:background .12s}',
+      '#pedido-minimo tr.pm-main:hover{background:rgba(23,57,81,.45)}',
+      '#pedido-minimo .pm-code{color:#91c9e8;font-weight:800;white-space:nowrap}',
+      '#pedido-minimo .pm-client{font-weight:700;color:#edf4f9}',
+      '#pedido-minimo .pm-small{font-size:9px;color:#8ea7bd;margin-top:2px}',
+      '#pedido-minimo .pm-currency{white-space:nowrap;font-weight:800;font-variant-numeric:tabular-nums;color:#edf4f9}',
+      '#pedido-minimo .pm-gap{white-space:nowrap;color:#ffbd83;font-weight:800}',
+      '#pedido-minimo .pm-pill{display:inline-block;border:1px solid #59452e;background:#2b241b;color:#f5c18b;border-radius:20px;padding:3px 7px;font-size:9px;font-weight:800}',
+      '#pedido-minimo .pm-detail td{background:#071624;padding:7px 10px}',
+      '#pedido-minimo .pm-order{display:inline-flex;flex-wrap:wrap;align-items:center;gap:7px;border:1px solid #28445d;background:#0c2032;border-radius:8px;padding:7px 9px;margin:2px;min-width:130px}',
       '#pedido-minimo .pm-type-summary{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}',
       '#pedido-minimo .pm-type-summary .pm-type{font-size:8px;padding:2px 5px}',
       '#pedido-minimo .pm-order b{font-size:10px}#pedido-minimo .pm-order span{font-size:10px;color:#96aec4}',
@@ -193,11 +199,11 @@
       '#pedido-minimo .pm-type-troca{background:#432b19;color:#ffc58c;border:1px solid #84542e}',
       '#pedido-minimo .pm-type-reposicao{background:#12382f;color:#91e4c6;border:1px solid #276e59}',
       '#pedido-minimo .pm-type-unknown{background:#353b44;color:#d1dae3;border:1px solid #5c6875}',
-      '#pedido-minimo .pm-order-source{display:block;flex-basis:100%;font-size:9px;color:#829cb4;margin-top:3px}',
-      '#pedido-minimo .pm-empty{text-align:center;padding:22px;color:#9bb2c8;font-size:11px}',
-      '#pedido-minimo .pm-error{display:none;background:#3a1c24;color:#ffb8be;border:1px solid #8a4147;border-radius:8px;padding:9px;margin:8px 0;font-size:10px}',
-      '@media(max-width:1000px){#pedido-minimo .pm-cards{grid-template-columns:repeat(2,minmax(0,1fr));}}',
-      '@media(max-width:620px){#pedido-minimo .pm-wrap{padding:12px}#pedido-minimo .pm-title{font-size:19px}#pedido-minimo .pm-card{height:68px;padding:8px 10px}#pedido-minimo .pm-value{font-size:17px}}'
+      '#pedido-minimo .pm-order-source{display:block;flex-basis:100%;font-size:9px;color:#829cb4;margin-top:2px}',
+      '#pedido-minimo .pm-empty{text-align:center;padding:25px;color:#9bb2c8;font-size:11px}',
+      '#pedido-minimo .pm-error{display:none;background:#351b24;color:#ffb8be;border:1px solid #7f3d47;border-radius:8px;padding:9px;margin:8px 0;font-size:10px}',
+      '@media(max-width:1050px){#pedido-minimo .pm-cards{grid-template-columns:repeat(2,minmax(0,1fr))}#pedido-minimo .pm-select{flex-basis:200px;width:200px}}',
+      '@media(max-width:650px){#pedido-minimo .pm-wrap{padding:10px 12px 22px}#pedido-minimo .pm-head{align-items:flex-start}#pedido-minimo .pm-title{font-size:22px}#pedido-minimo .pm-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#pedido-minimo .pm-card{height:64px!important;min-height:64px!important;max-height:64px!important;padding:8px 10px!important}#pedido-minimo .pm-value{font-size:18px}#pedido-minimo .pm-filter{flex-wrap:wrap}#pedido-minimo .pm-select{flex:1 1 100%;width:100%}#pedido-minimo .pm-count{margin-left:auto}}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -210,27 +216,37 @@
     view=document.createElement('section');view.id='pedido-minimo';view.className='view';
     view.innerHTML=
       '<div class="pm-wrap">'+
-        '<div class="pm-head"><div><h2 class="pm-title">PEDIDO MÍNIMO</h2><div class="pm-sub">Mínimo de R$ 150,00 por código de cliente • Apenas pedidos aguardando roteirização</div></div>'+
-        '<div class="pm-actions"><button class="pm-btn main" id="pmSelect">Importar CSV</button><button class="pm-btn" id="pmExport" disabled>Exportar lista</button><input id="pmFile" type="file" accept=".csv,.txt" hidden></div></div>'+
-        '<div class="pm-upload" id="pmDrop"><div class="pm-fileinfo" id="pmFileName">Nenhum relatório carregado.</div><span class="pm-count">A importação nova substitui a anterior.</span></div>'+
+        '<div class="pm-head"><div><h2 class="pm-title">Pedido mínimo</h2><p class="pm-sub">Mínimo de R$ 150,00 por código de cliente · Pedidos aguardando roteirização</p></div>'+
+        '<div class="pm-actions"><button class="pm-btn main" id="pmSelect">Importar relatório</button><button class="pm-btn" id="pmExport" disabled>Exportar CSV</button><input id="pmFile" type="file" accept=".csv,.txt" hidden></div></div>'+
+        '<div class="pm-upload" id="pmDrop"><div class="pm-fileinfo" id="pmFileName">Nenhum relatório carregado</div></div>'+
         '<div class="pm-error" id="pmError"></div>'+
         '<div class="pm-cards">'+
           '<div class="pm-card"><div class="pm-label">Clientes abaixo</div><div class="pm-value" id="pmCustomers">—</div></div>'+
           '<div class="pm-card"><div class="pm-label">Pedidos envolvidos</div><div class="pm-value" id="pmOrders">—</div></div>'+
           '<div class="pm-card"><div class="pm-label">Valor acumulado</div><div class="pm-value" id="pmTotal">—</div></div>'+
-          '<div class="pm-card"><div class="pm-label">Falta total</div><div class="pm-value" id="pmGap">—</div></div>'+
+          '<div class="pm-card"><div class="pm-label">Falta para R$ 150</div><div class="pm-value" id="pmGap">—</div></div>'+
         '</div>'+
-        '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><select class="pm-select" id="pmTypeFilter" aria-label="Filtrar por tipo de pedido" disabled><option value="venda" selected>VENDA</option><option value="bonificacao">BONIFICAÇÃO</option><option value="troca">TROCA</option><option value="reposicao">REPOSIÇÃO</option></select><span class="pm-count" id="pmCount">Importe um relatório para iniciar.</span></div>'+
-        '<div class="pm-tablebox"><table><thead><tr><th>Código</th><th>Cliente</th><th>Município</th><th>Pedidos</th><th>Valor somado</th><th>Falta p/ mínimo</th></tr></thead><tbody id="pmRows"><tr><td colspan="6"><div class="pm-empty">Importe o CSV para consultar os clientes abaixo do mínimo.</div></td></tr></tbody></table></div>'+
+        '<div class="pm-filter"><input class="pm-search" id="pmSearch" type="search" placeholder="Pesquisar por código, cliente ou pedido..." disabled><select class="pm-select" id="pmTypeFilter" aria-label="Tipo de pedido" disabled><option value="venda" selected>VENDA</option><option value="bonificacao">BONIFICAÇÃO</option><option value="troca">TROCA</option><option value="reposicao">REPOSIÇÃO</option></select><span class="pm-count" id="pmCount">Importe um relatório</span></div>'+
+        '<div class="pm-tablebox"><table><thead><tr><th>Código</th><th>Cliente</th><th>Município</th><th>Pedidos</th><th>Valor somado</th><th>Falta p/ mínimo</th></tr></thead><tbody id="pmRows"><tr><td colspan="6"><div class="pm-empty">Importe um relatório para consultar os clientes abaixo do mínimo.</div></td></tr></tbody></table></div>'+
       '</div>';
     parent.appendChild(view);
     return view;
   }
 
   function hideGenericTitle() {
-    document.querySelectorAll('h1,h2,h3,[class*="title"],[id*="title"]').forEach(function(el){
+    var moduleOpen=!!document.getElementById('pedido-minimo')&&document.getElementById('pedido-minimo').classList.contains('active');
+    if(!moduleOpen)return;
+    document.body.classList.add('pm-page-active');
+    var nodes=document.querySelectorAll('h1,h2,h3,h4,p,small,span,div,header,[class*="title"],[id*="title"]');
+    nodes.forEach(function(el){
       if(el.closest('#pedido-minimo'))return;
-      if(norm(el.textContent)==='pedido minimo')el.style.display='none';
+      var value=norm(el.textContent||'');
+      var isSlug=value==='pedido minimo'||value==='pedido minimo modulo';
+      var isTechLine=value.indexOf('dws painel roteirizador')===0&&value.indexOf('versao operacional')>=0;
+      if(isSlug||isTechLine){
+        if(el.style.display!=='none')el.style.setProperty('display','none','important');
+        el.setAttribute('data-pm-hidden','1');
+      }
     });
   }
 
@@ -238,7 +254,8 @@
     try { if(typeof window.go==='function') window.go('pedido-minimo'); } catch(e) {}
     document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('active',v===view);});
     nav.querySelectorAll('button[data-view]').forEach(function(b){b.classList.toggle('active',b===button);});
-    hideGenericTitle();setTimeout(hideGenericTitle,80);setTimeout(hideGenericTitle,250);
+    document.body.classList.add('pm-page-active');
+    hideGenericTitle();setTimeout(hideGenericTitle,80);setTimeout(hideGenericTitle,250);setTimeout(hideGenericTitle,700);
     try {var k='dws_ui_state_v1',s=JSON.parse(localStorage.getItem(k)||'{}');s.view='pedido-minimo';s.scrollY=0;s.ts=Date.now();localStorage.setItem(k,JSON.stringify(s));}catch(e){}
   }
 
@@ -334,7 +351,7 @@
       button.dataset.pmBound='1';button.addEventListener('click',function(){activate(view,button,nav);});hideGenericTitle();
       nav.addEventListener('click',function(e){
         var target=e.target.closest&&e.target.closest('button[data-view]');
-        if(target&&target!==button){view.classList.remove('active');button.classList.remove('active');}
+        if(target&&target!==button){view.classList.remove('active');button.classList.remove('active');document.body.classList.remove('pm-page-active');document.querySelectorAll('[data-pm-hidden="1"]').forEach(function(el){el.style.removeProperty('display');el.removeAttribute('data-pm-hidden');});}
       },true);
     }
     if(!view.dataset.pmBound){
@@ -355,6 +372,7 @@
       ['dragleave','drop'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.style.borderColor='';});});
       drop.addEventListener('drop',function(e){var f=e.dataTransfer&&e.dataTransfer.files;if(f&&f[0])load(f[0]);});
     }
+    if(view.classList.contains('active')){document.body.classList.add('pm-page-active');hideGenericTitle();setTimeout(hideGenericTitle,250);}
     console.info('Módulo Pedido Mínimo V1 instalado.');
     return true;
   }

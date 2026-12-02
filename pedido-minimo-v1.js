@@ -240,7 +240,7 @@
     var button=nav.querySelector('button[data-view="pedido-minimo"]');
     if(!button){
       button=document.createElement('button');
-      var sample=nav.querySelector('button[data-view]');if(sample)button.className=sample.className;
+      var sample=nav.querySelector('button[data-view]');if(sample)button.className=sample.className.replace(/\bactive\b/g,'').trim();
       button.type='button';button.dataset.view='pedido-minimo';button.textContent='Pedido mínimo';
       button.title='Conferir clientes abaixo de R$ 150,00';nav.appendChild(button);
     }

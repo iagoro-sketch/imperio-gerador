@@ -249,9 +249,7 @@
   }
 
   function hideGenericTitle() {
-    var moduleOpen=!!document.getElementById('pedido-minimo')&&document.getElementById('pedido-minimo').classList.contains('active');
-    if(!moduleOpen)return;
-    document.body.classList.add('pm-page-active');
+    if(!document.body||!document.body.classList.contains('pm-page-active'))return;
     var nodes=document.querySelectorAll('h1,h2,h3,h4,p,small,span,div,header,[class*="title"],[id*="title"]');
     nodes.forEach(function(el){
       if(el.closest('#pedido-minimo'))return;
@@ -259,19 +257,44 @@
       var isSlug=value==='pedido minimo'||value==='pedido minimo modulo';
       var isTechLine=value.length<110&&value.indexOf('dws painel roteirizador')===0&&value.indexOf('versao operacional')>=0;
       if(isSlug||isTechLine){
-        if(el.style.display!=='none')el.style.setProperty('display','none','important');
+        if(el.style.getPropertyValue('display')!=='none')el.style.setProperty('display','none','important');
         el.setAttribute('data-pm-hidden','1');
       }
     });
   }
 
+  function restorePanelViewState(nav) {
+    try {
+      var key='dws_ui_state_v1';
+      var state=JSON.parse(localStorage.getItem(key)||'{}')||{};
+      if(norm(state.view)==='pedido minimo'){
+        var home=nav&&nav.querySelector('button[data-view]:not([data-view="pedido-minimo"])');
+        if(home)state.view=home.dataset.view;
+        else delete state.view;
+        state.scrollY=0;
+        state.ts=Date.now();
+        localStorage.setItem(key,JSON.stringify(state));
+      }
+    } catch(e) {}
+  }
+
+  function restoreGenericTitles() {
+    document.querySelectorAll('[data-pm-hidden="1"]').forEach(function(el){
+      el.style.removeProperty('display');
+      el.removeAttribute('data-pm-hidden');
+    });
+  }
+
   function activate(view,button,nav) {
-    try { if(typeof window.go==='function') window.go('pedido-minimo'); } catch(e) {}
+    // This is an injected view, not a native page in the panel router.
+    // Do not call window.go() or persist its synthetic slug in the panel state.
+    document.body.classList.add('pm-page-active');
     document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('active',v===view);});
     nav.querySelectorAll('button[data-view]').forEach(function(b){b.classList.toggle('active',b===button);});
-    document.body.classList.add('pm-page-active');
-    hideGenericTitle();setTimeout(hideGenericTitle,80);setTimeout(hideGenericTitle,250);setTimeout(hideGenericTitle,700);
-    try {var k='dws_ui_state_v1',s=JSON.parse(localStorage.getItem(k)||'{}');s.view='pedido-minimo';s.scrollY=0;s.ts=Date.now();localStorage.setItem(k,JSON.stringify(s));}catch(e){}
+    hideGenericTitle();
+    setTimeout(hideGenericTitle,80);
+    setTimeout(hideGenericTitle,250);
+    setTimeout(hideGenericTitle,700);
   }
 
   function render() {
@@ -345,6 +368,7 @@
     var view=build();if(!view)return false;
     installStyle();
     var nav=document.querySelector('.nav');if(!nav)return false;
+    restorePanelViewState(nav);
     var button=nav.querySelector('button[data-view="pedido-minimo"]');
     if(!button){
       button=document.createElement('button');
@@ -365,7 +389,7 @@
       button.dataset.pmBound='1';button.addEventListener('click',function(){activate(view,button,nav);});hideGenericTitle();
       nav.addEventListener('click',function(e){
         var target=e.target.closest&&e.target.closest('button[data-view]');
-        if(target&&target!==button){view.classList.remove('active');button.classList.remove('active');document.body.classList.remove('pm-page-active');document.querySelectorAll('[data-pm-hidden="1"]').forEach(function(el){el.style.removeProperty('display');el.removeAttribute('data-pm-hidden');});}
+        if(target&&target!==button){view.classList.remove('active');button.classList.remove('active');document.body.classList.remove('pm-page-active');restoreGenericTitles();}
       },true);
     }
     if(!view.dataset.pmBound){

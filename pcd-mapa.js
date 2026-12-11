@@ -1,0 +1,808 @@
+/* PCD/MAPA • Painel Roteirizador
+   Ordena os relatórios pela coluna Número Rota, relaciona Mapa ↔ Placa pelo PDF
+   e Placa ↔ Veículo pela matriz oficial. Não tenta adivinhar vínculos ausentes. */
+(function () {
+  'use strict';
+  if (window.__DWS_PCD_MAPA__) return;
+  window.__DWS_PCD_MAPA__ = true;
+
+  const MATRIX_KEY = 'dws_pcd_mapa_vehicle_matrix_v1';
+  const DEFAULT_MATRIX_TEXT = [
+    'KXC2589=131','KQS1286=132','KWZ2557=133','KXA2444=134','KPS4341=135',
+    'KWK3031=147','KWR3150=148','KWN3426=149','KWV3428=150','KWL3695=151',
+    'LSG1442=153','LSF3422=154','LSF3423=155','LSV3489=156','KQF5452=157',
+    'KNZ5974=161','KNZ5975=162','KNZ5976=163','KNZ5977=164','LRN5575=189',
+    'LRN5576=190','LRT5645=191','LRT5646=192','LRT5644=193','LRP7842=205',
+    'LRP7844=206','LRP7845=207','LRP7846=208','KQS7970=209','KQX5753=212',
+    'LTN6078=213','LTN6079=214','LTN6080=215','LTN6082=216','KRG5262=220',
+    'LSC8378=221','LSC8379=222','LSC8380=223','LSC8381=224','KRS5434=237',
+    'KRS5435=238','KRS5436=239','LST7659=240','LSV7666=241','KRT6127=242',
+    'LSU8274=243','LRG4205=250','LRG4206=251','LRG4207=252','KXQ6273=253',
+    'KPY7678=254','KYN9082=259','LTG9844=260','LTG9845=261','LUJ9A05=276',
+    'LUK3A78=277','LTZ9E34=278','LUH8J92=279','LUT7F48=280','RKI4A72=284',
+    'RJQ3I20=285','RJB3I51=286','RKC4B73=287','RIU3I39=288','RJM5A12=291',
+    'RJM5A09=292','RKE5B86=293','RJV5I40=294','RKJ7D92=295','RKM7D29=296',
+    'RKC9H60=300','RKH9B60=301','RKF9A88=302','SRI1H67=307','SQW5J04=308',
+    'LSL5103=188','REC0004=RES'
+  ];
+  const DEFAULT_MATRIX = new Map(DEFAULT_MATRIX_TEXT.map(function (x) {
+    const p = x.split('=');
+    return [p[0], p[1]];
+  }));
+
+  let matrix = loadSavedMatrix() || new Map(DEFAULT_MATRIX);
+  let csvFile = null;
+  let pdfFile = null;
+  let result = null;
+  let activeTab = 'pcd';
+
+  function norm(v) {
+    return String(v == null ? '' : v).replace(/^\uFEFF/, '').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  }
+  function clean(v) { return String(v == null ? '' : v).replace(/^\uFEFF/, '').trim(); }
+  function plateKey(v) { return clean(v).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);
+    });
+  }
+  function numberBR(v) {
+    let s = clean(v).replace(/\s/g, '').replace(/R\$/gi, '');
+    if (!s) return 0;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    const n = Number(s.replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  }
+  function durationParts(v) {
+    const s = clean(v);
+    const m = s.match(/^(\d{1,3}):([0-5]?\d):([0-5]?\d)$/);
+    if (m) return { h:Number(m[1]), m:Number(m[2]), s:Number(m[3]), text:s };
+    const d = s.match(/^(\d{1,3}):([0-5]?\d)$/);
+    if (d) return { h:Number(d[1]), m:Number(d[2]), s:0, text:s + ':00' };
+    return { h:0, m:0, s:0, text:s };
+  }
+  function durationExcel(v) {
+    const d = durationParts(v);
+    return d.h / 24 + d.m / 1440 + d.s / 86400;
+  }
+  function excelDateFromCSV(v) {
+    const m = clean(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    return m ? m[3] + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0') : new Date().toISOString().slice(0,10);
+  }
+
+  function parseCSV(input) {
+    const s = String(input || '').replace(/^\uFEFF/, '');
+    const first = s.split(/\r?\n/, 1)[0] || '';
+    const counts = {';':0, ',':0, '\t':0};
+    let quoted = false;
+    for (let i = 0; i < first.length; i++) {
+      if (first[i] === '"') {
+        if (quoted && first[i+1] === '"') i++;
+        else quoted = !quoted;
+      } else if (!quoted && Object.prototype.hasOwnProperty.call(counts, first[i])) counts[first[i]]++;
+    }
+    let delimiter = Object.keys(counts).sort(function (a,b) { return counts[b] - counts[a]; })[0];
+    if (!counts[delimiter]) delimiter = ';';
+    const rows = [];
+    let row = [], cell = '', q = false;
+    for (let p = 0; p < s.length; p++) {
+      const ch = s[p];
+      if (ch === '"') {
+        if (q && s[p+1] === '"') { cell += '"'; p++; }
+        else q = !q;
+      } else if (ch === delimiter && !q) {
+        row.push(cell); cell = '';
+      } else if ((ch === '\n' || ch === '\r') && !q) {
+        if (ch === '\r' && s[p+1] === '\n') p++;
+        row.push(cell); cell = '';
+        if (row.some(function (x) { return clean(x) !== ''; })) rows.push(row);
+        row = [];
+      } else cell += ch;
+    }
+    row.push(cell);
+    if (row.some(function (x) { return clean(x) !== ''; })) rows.push(row);
+    return rows;
+  }
+  function findCol(headers, names) {
+    const h = headers.map(norm);
+    for (const name of names) {
+      const i = h.indexOf(norm(name));
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+  function parseRoutes(csvText) {
+    const rows = parseCSV(csvText);
+    if (rows.length < 2) throw new Error('O CSV não contém rotas para processar.');
+    const headers = rows[0].map(clean);
+    const c = {
+      route:findCol(headers,['Número Rota','Numero Rota','Nº Rota','Num Rota','Número da Rota']),
+      plate:findCol(headers,['Placa','Veículo Placa','Placa Veículo']),
+      routeName:findCol(headers,['Nome','Nome Rota','Rota']),
+      vehicleType:findCol(headers,['Tipo Veículo','Tipo Veiculo','Veículo']),
+      driver:findCol(headers,['Motorista','Nome Motorista']),
+      duration:findCol(headers,['Tempo em Rota (HH:MM:SS)','Tempo em Rota','Prev. Cheg']),
+      km:findCol(headers,['Distância (km)','Distancia (km)','KM']),
+      volume:findCol(headers,['Capacidade Utilizada','Volume','Volume Utilizado']),
+      deliveries:findCol(headers,['Quantidade Entregas','Quant. Par','Quantidade de Entregas']),
+      date:findCol(headers,['Data Roteiro'])
+    };
+    const required = ['route','plate'];
+    const missing = required.filter(function (k) { return c[k] < 0; });
+    if (missing.length) throw new Error('Não encontrei as colunas obrigatórias Número Rota e Placa no CSV.');
+    const out = [];
+    rows.slice(1).forEach(function (r, i) {
+      const routeValue = clean(r[c.route]);
+      const plate = plateKey(r[c.plate]);
+      if (!routeValue || !plate) return;
+      const routeNumber = Number(routeValue.replace(/[^\d.-]/g,'').replace(',', '.'));
+      if (!Number.isFinite(routeNumber)) return;
+      out.push({
+        routeNumber:routeNumber,
+        routeLabel:routeValue,
+        plate:plate,
+        routeName:c.routeName >= 0 ? clean(r[c.routeName]) : '',
+        vehicleType:c.vehicleType >= 0 ? clean(r[c.vehicleType]) : '',
+        driver:c.driver >= 0 ? clean(r[c.driver]) : '',
+        duration:c.duration >= 0 ? clean(r[c.duration]) : '',
+        km:c.km >= 0 ? numberBR(r[c.km]) : 0,
+        volume:c.volume >= 0 ? numberBR(r[c.volume]) : 0,
+        deliveries:c.deliveries >= 0 ? numberBR(r[c.deliveries]) : 0,
+        date:c.date >= 0 ? clean(r[c.date]) : '',
+        sourceRow:i + 2
+      });
+    });
+    if (!out.length) throw new Error('Não encontrei linhas válidas com Número Rota e Placa.');
+    out.sort(function (a,b) { return a.routeNumber - b.routeNumber || a.plate.localeCompare(b.plate); });
+    return out;
+  }
+
+  async function loadScript(src, test) {
+    if (test()) return;
+    const existing = Array.from(document.scripts).find(function (s) { return s.src === src; });
+    if (existing) {
+      await new Promise(function (resolve, reject) {
+        existing.addEventListener('load',resolve,{once:true});
+        existing.addEventListener('error',reject,{once:true});
+      });
+      if (test()) return;
+      throw new Error('Não foi possível inicializar a biblioteca necessária.');
+    }
+    await new Promise(function (resolve, reject) {
+      const script = document.createElement('script');
+      script.src = src; script.async = true;
+      script.onload = resolve;
+      script.onerror = function () { reject(new Error('Falha ao carregar uma biblioteca externa. Verifique a conexão e tente novamente.')); };
+      document.head.appendChild(script);
+    });
+    if (!test()) throw new Error('A biblioteca foi carregada, mas não ficou disponível.');
+  }
+  async function ensurePDFJS() {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',function(){return !!window.pdfjsLib;});
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+  async function ensureXLSX() {
+    await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',function(){return !!window.XLSX;});
+  }
+  async function parsePDFMaps(file) {
+    await ensurePDFJS();
+    const buffer = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({data:buffer}).promise;
+    const found = new Map();
+    const conflicts = [];
+    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+      const page = await pdf.getPage(pageNo);
+      const content = await page.getTextContent();
+      const raw = content.items.map(function (x) { return x.str || ''; }).join(' ');
+      const text = norm(raw);
+      const re = /mapa\s*:?\s*([0-9.]+)\s+veiculo\s*:?\s*([a-z0-9-]+)/g;
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        const mapId = m[1].replace(/\D/g,'');
+        const plate = plateKey(m[2]);
+        if (!mapId || !plate) continue;
+        const prior = found.get(mapId);
+        if (prior && prior !== plate) conflicts.push('Mapa ' + mapId + ' aparece com placas diferentes (' + prior + ' / ' + plate + ').');
+        else found.set(mapId,plate);
+      }
+    }
+    const records = Array.from(found.entries()).map(function (x) {
+      return { map:x[0], plate:x[1] };
+    });
+    if (!records.length) throw new Error('Não consegui localizar os campos “Mapa” e “Veículo” no PDF. Confira se é o relatório PW02055R.');
+    return { records:records, conflicts:conflicts, pages:pdf.numPages };
+  }
+
+  function loadSavedMatrix() {
+    try {
+      const raw = localStorage.getItem(MATRIX_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      const entries = Object.entries(data).filter(function (x) { return plateKey(x[0]) && clean(x[1]); });
+      return entries.length ? new Map(entries.map(function (x) { return [plateKey(x[0]),clean(x[1])]; })) : null;
+    } catch (e) { return null; }
+  }
+  function saveMatrix(map) {
+    try {
+      const obj = {};
+      map.forEach(function (value,key) { obj[key] = value; });
+      localStorage.setItem(MATRIX_KEY,JSON.stringify(obj));
+    } catch (e) {
+      throw new Error('Não foi possível salvar a matriz neste navegador. Use a matriz padrão ou tente liberar espaço de armazenamento.');
+    }
+  }
+  function matrixFromRows(rows) {
+    if (!Array.isArray(rows) || !rows.length) throw new Error('A matriz não contém dados.');
+    let start = 0;
+    if (norm(rows[0][0]).indexOf('placa') >= 0) start = 1;
+    const out = new Map();
+    for (let i = start; i < rows.length; i++) {
+      const plate = plateKey(rows[i][0]);
+      const car = clean(rows[i][1]);
+      if (!plate || !car) continue;
+      if (out.has(plate) && out.get(plate) !== car) throw new Error('A placa ' + plate + ' está duplicada com números de carro diferentes.');
+      out.set(plate,car);
+    }
+    if (!out.size) throw new Error('Não encontrei pares de placa e número do carro na primeira e segunda colunas.');
+    return out;
+  }
+  async function importMatrix(file) {
+    if (!file) return;
+    let rows;
+    if (/\.csv$|\.txt$/i.test(file.name)) rows = parseCSV(await file.text());
+    else {
+      await ensureXLSX();
+      const book = window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
+      const sheetName = book.SheetNames.find(function (x) { return norm(x) === 'base veiculos'; }) || book.SheetNames[0];
+      if (!sheetName) throw new Error('A planilha não possui abas.');
+      rows = window.XLSX.utils.sheet_to_json(book.Sheets[sheetName],{header:1,raw:false,defval:''});
+    }
+    const next = matrixFromRows(rows);
+    saveMatrix(next);
+    matrix = next;
+    setText('pcdmMatrixName',file.name + ' · ' + matrix.size + ' placas salvas');
+    setText('pcdmMatrixState','Matriz personalizada ativa');
+    setStatus('Matriz atualizada. A lista será reaproveitada nas próximas execuções neste navegador.','success');
+    if (result) {
+      result = null;
+      setPreviewEmpty('Matriz alterada. Processe novamente os dois relatórios para atualizar os vínculos.');
+      setExportEnabled(false);
+    }
+  }
+
+  function buildResult(routes, pdfData) {
+    const mapByPlate = new Map();
+    pdfData.records.forEach(function (item) {
+      const key = item.plate;
+      if (!mapByPlate.has(key)) mapByPlate.set(key,[]);
+      const list = mapByPlate.get(key);
+      if (!list.some(function (x) { return x.map === item.map; })) list.push(item);
+    });
+    mapByPlate.forEach(function (list) {
+      list.sort(function (a,b) { return Number(a.map) - Number(b.map); });
+    });
+    const routePlates = new Set(routes.map(function (r) { return r.plate; }));
+    const rows = routes.map(function (r) {
+      const maps = mapByPlate.get(r.plate) || [];
+      const vehicle = matrix.get(r.plate) || '';
+      return Object.assign({},r,{
+        vehicle:vehicle,
+        maps:maps,
+        map:maps.length ? maps[0].map : '',
+        warnings:[
+          !vehicle ? 'Placa fora da matriz de veículos' : '',
+          !maps.length ? 'Placa sem mapa no PDF' : '',
+          maps.length > 1 ? 'Mais de um mapa associado à placa' : ''
+        ].filter(Boolean)
+      });
+    });
+    const mapRows = [];
+    rows.forEach(function (r) {
+      r.maps.forEach(function (m) {
+        mapRows.push({routeNumber:r.routeNumber,map:m.map,plate:r.plate,vehicle:r.vehicle,km:r.km,driver:r.driver});
+      });
+    });
+    const extraMaps = pdfData.records.filter(function (m) { return !routePlates.has(m.plate); });
+    const duplicatePlates = [];
+    const seen = new Map();
+    rows.forEach(function (r) {
+      if (seen.has(r.plate)) duplicatePlates.push('Placa ' + r.plate + ' aparece nas rotas ' + seen.get(r.plate) + ' e ' + r.routeLabel + '.');
+      else seen.set(r.plate,r.routeLabel);
+    });
+    const warnings = rows.flatMap(function (r) {
+      return r.warnings.map(function (w) { return 'Rota ' + r.routeLabel + ' · ' + r.plate + ': ' + w + '.'; });
+    }).concat(pdfData.conflicts,duplicatePlates);
+    const pending = rows.filter(function (r) { return !r.vehicle || !r.maps.length; }).length;
+    return {
+      rows:rows,
+      mapRows:mapRows,
+      warnings:warnings,
+      pending:pending,
+      extraMaps:extraMaps,
+      pdfPages:pdfData.pages,
+      date:excelDateFromCSV(routes[0].date),
+      routeCount:rows.length,
+      mapCount:mapRows.length,
+      plateCount:matrix.size
+    };
+  }
+
+  function installStyle() {
+    if (document.getElementById('pcdmStyles')) return;
+    const s = document.createElement('style'); s.id = 'pcdmStyles';
+    s.textContent = [
+      '#pcd-mapa{width:100%;box-sizing:border-box}',
+      '#pcd-mapa .pcdm-wrap{width:100%;max-width:1500px;margin:0 auto;padding:10px 22px 28px;box-sizing:border-box;color:#eaf2fb}',
+      '#pcd-mapa .pcdm-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 14px}',
+      '#pcd-mapa .pcdm-title{font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.025em;margin:0 0 5px;color:#f3f7fb}',
+      '#pcd-mapa .pcdm-sub{font-size:12px;line-height:1.45;color:#9bb0c4;margin:0;max-width:670px}',
+      '#pcd-mapa .pcdm-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '#pcd-mapa .pcdm-btn{border:1px solid #294963;border-radius:9px;background:#10263a;color:#eaf3fc;padding:9px 13px;font-weight:700;font-size:11px;cursor:pointer;transition:background .15s,border-color .15s}',
+      '#pcd-mapa .pcdm-btn:hover{background:#173852;border-color:#47718f}',
+      '#pcd-mapa .pcdm-btn.main{background:#17658c;border-color:#267fa8;color:#fff}',
+      '#pcd-mapa .pcdm-btn.main:hover{background:#1b769f}',
+      '#pcd-mapa .pcdm-btn:disabled{opacity:.38;cursor:not-allowed}',
+      '#pcd-mapa .pcdm-uploadgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 11px}',
+      '#pcd-mapa .pcdm-upload{position:relative;display:flex;align-items:center;gap:11px;min-height:61px;box-sizing:border-box;border:1px solid #223e56;background:rgba(11,29,46,.72);padding:10px 12px;border-radius:10px;cursor:pointer;transition:border-color .15s,background .15s;min-width:0}',
+      '#pcd-mapa .pcdm-upload:hover{border-color:#47718f;background:#10263a}',
+      '#pcd-mapa .pcdm-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}',
+      '#pcd-mapa .pcdm-fileicon{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border-radius:8px;background:#173852;color:#a7d9f4;font-size:11px;font-weight:900}',
+      '#pcd-mapa .pcdm-filecopy{display:flex;flex-direction:column;gap:3px;min-width:0}',
+      '#pcd-mapa .pcdm-filecopy strong{font-size:11px;color:#edf4f9;white-space:nowrap}',
+      '#pcd-mapa .pcdm-filecopy small{font-size:9px;color:#91a9bd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '#pcd-mapa .pcdm-matrixline{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#92aabe;font-size:10px;margin:-2px 0 11px;flex-wrap:wrap}',
+      '#pcd-mapa .pcdm-link{border:0;background:none;color:#8fc9ea;font-size:10px;font-weight:700;padding:2px 0;cursor:pointer}',
+      '#pcd-mapa .pcdm-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}',
+      '#pcd-mapa .pcdm-card{height:66px!important;min-height:66px!important;max-height:66px!important;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(145deg,#10263a,#0b1d2d);border:1px solid #24445e;border-radius:11px;padding:9px 13px!important;overflow:hidden}',
+      '#pcd-mapa .pcdm-label{font-size:9px;line-height:1.2;color:#91a9bd;text-transform:uppercase;font-weight:800;letter-spacing:.055em}',
+      '#pcd-mapa .pcdm-value{font-size:21px;line-height:1.1;font-weight:800;color:#f2f7fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}',
+      '#pcd-mapa .pcdm-status{display:none;border:1px solid #294963;background:#0c2032;border-radius:9px;padding:9px 12px;margin:0 0 11px;font-size:10px;line-height:1.5;color:#a7bfd2}',
+      '#pcd-mapa .pcdm-status.show{display:block}',
+      '#pcd-mapa .pcdm-status.error{border-color:#78404a;background:#301c25;color:#ffc0c6}',
+      '#pcd-mapa .pcdm-status.success{border-color:#276b59;background:#102a25;color:#a5e3c8}',
+      '#pcd-mapa .pcdm-warning{border:1px solid #58482e;background:#2a241b;border-radius:9px;padding:9px 12px;margin:0 0 11px;color:#eecb9d;font-size:10px;line-height:1.5}',
+      '#pcd-mapa .pcdm-warning strong{color:#f4d6ae}',
+      '#pcd-mapa .pcdm-warning ul{margin:5px 0 0;padding-left:17px}',
+      '#pcd-mapa .pcdm-tabs{display:flex;align-items:center;gap:6px;margin:0 0 9px;border-bottom:1px solid #203b52}',
+      '#pcd-mapa .pcdm-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:#8fa8bd;padding:9px 14px;font-size:11px;font-weight:800;cursor:pointer}',
+      '#pcd-mapa .pcdm-tab.active{color:#e9f5fc;border-bottom-color:#4ea1ce}',
+      '#pcd-mapa .pcdm-tablebox{overflow:auto;border:1px solid #223f58;border-radius:11px;background:rgba(8,24,39,.78)}',
+      '#pcd-mapa table{width:100%;border-collapse:collapse;min-width:920px}',
+      '#pcd-mapa th{background:#10283d;color:#9fb6ca;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.045em;font-weight:800;padding:10px 11px;border-bottom:1px solid #294963;white-space:nowrap}',
+      '#pcd-mapa td{padding:9px 11px;border-bottom:1px solid rgba(42,68,91,.7);font-size:10px;vertical-align:middle;white-space:nowrap}',
+      '#pcd-mapa tbody tr:hover{background:rgba(23,57,81,.34)}',
+      '#pcd-mapa .pcdm-num{font-variant-numeric:tabular-nums;color:#9bd8f8;font-weight:800}',
+      '#pcd-mapa .pcdm-tag{display:inline-block;border:1px solid #31536d;background:#102d43;color:#b4dff5;border-radius:20px;padding:3px 7px;font-size:9px;font-weight:800}',
+      '#pcd-mapa .pcdm-tag.warn{border-color:#74552f;background:#2b241b;color:#ffd09a}',
+      '#pcd-mapa .pcdm-empty{text-align:center;padding:25px;color:#9bb2c8;font-size:11px}',
+      '#pcd-mapa .pcdm-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 1px 0;font-size:9px;color:#809bb2}',
+      '@media(max-width:980px){#pcd-mapa .pcdm-uploadgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+      '@media(max-width:650px){#pcd-mapa .pcdm-wrap{padding:10px 12px 22px}#pcd-mapa .pcdm-title{font-size:22px}#pcd-mapa .pcdm-uploadgrid{grid-template-columns:1fr}#pcd-mapa .pcdm-cards{gap:7px}#pcd-mapa .pcdm-card{height:62px!important;min-height:62px!important;max-height:62px!important;padding:8px 10px!important}#pcd-mapa .pcdm-value{font-size:18px}#pcd-mapa .pcdm-head{align-items:flex-start}}'
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  function buildView() {
+    const first = document.querySelector('.view');
+    if (!first) return null;
+    let view = document.getElementById('pcd-mapa');
+    if (view) return view;
+    view = document.createElement('section');
+    view.id = 'pcd-mapa';
+    view.className = 'view';
+    view.innerHTML =
+      '<div class="pcdm-wrap">' +
+        '<header class="pcdm-head"><div><h2 class="pcdm-title">PCD / MAPA</h2><p class="pcdm-sub">Organize os relatórios pela sequência de roteirização. O vínculo é feito por Número Rota, Placa, Mapa e número do veículo.</p></div>' +
+        '<div class="pcdm-actions"><button class="pcdm-btn" id="pcdmExportPcd" disabled>Exportar PCD.xlsx</button><button class="pcdm-btn main" id="pcdmExportMap" disabled>Exportar MAPA.xlsx</button></div></header>' +
+        '<div class="pcdm-uploadgrid">' +
+          '<label class="pcdm-upload"><input id="pcdmCsv" type="file" accept=".csv,.txt"><span class="pcdm-fileicon">CSV</span><span class="pcdm-filecopy"><strong>Relatório do roteirizador</strong><small id="pcdmCsvName">Selecione o CSV com a coluna Número Rota</small></span></label>' +
+          '<label class="pcdm-upload"><input id="pcdmPdf" type="file" accept=".pdf"><span class="pcdm-fileicon">PDF</span><span class="pcdm-filecopy"><strong>Relatório PCD / MAPA</strong><small id="pcdmPdfName">Selecione o PDF PW02055R</small></span></label>' +
+          '<label class="pcdm-upload"><input id="pcdmMatrix" type="file" accept=".csv,.txt,.xlsx,.xls"><span class="pcdm-fileicon">↔</span><span class="pcdm-filecopy"><strong>Matriz de placas e carros</strong><small id="pcdmMatrixName">Matriz padrão · ' + matrix.size + ' placas válidas</small></span></label>' +
+        '</div>' +
+        '<div class="pcdm-matrixline"><span id="pcdmMatrixState">Matriz local ativa · inclui placas válidas e veículo RES para REC0004.</span><button class="pcdm-link" type="button" id="pcdmResetMatrix">Restaurar matriz padrão</button></div>' +
+        '<div class="pcdm-status" id="pcdmStatus"></div>' +
+        '<div class="pcdm-cards">' +
+          '<div class="pcdm-card"><div class="pcdm-label">Rotas na sequência</div><div class="pcdm-value" id="pcdmRoutes">—</div></div>' +
+          '<div class="pcdm-card"><div class="pcdm-label">Mapas vinculados</div><div class="pcdm-value" id="pcdmMaps">—</div></div>' +
+          '<div class="pcdm-card"><div class="pcdm-label">Pendências de vínculo</div><div class="pcdm-value" id="pcdmPending">—</div></div>' +
+        '</div>' +
+        '<div class="pcdm-warning" id="pcdmWarnings" hidden></div>' +
+        '<div class="pcdm-tabs"><button class="pcdm-tab active" data-tab="pcd" type="button">Prévia PCD</button><button class="pcdm-tab" data-tab="mapa" type="button">Prévia MAPA</button><span style="flex:1"></span><button class="pcdm-btn main" id="pcdmProcess" type="button">Processar relatórios</button></div>' +
+        '<div class="pcdm-tablebox"><table><thead id="pcdmThead"></thead><tbody id="pcdmTbody"><tr><td><div class="pcdm-empty">Envie o CSV e o PDF para ordenar os relatórios.</div></td></tr></tbody></table></div>' +
+        '<div class="pcdm-foot"><span>Ordem crescente pelo campo Número Rota.</span><span id="pcdmFootInfo">A matriz fica salva somente neste navegador.</span></div>' +
+      '</div>';
+    first.parentElement.appendChild(view);
+    return view;
+  }
+
+  function setText(id,value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+  function setStatus(message,type) {
+    const el = document.getElementById('pcdmStatus');
+    if (!el) return;
+    el.textContent = message || '';
+    el.className = 'pcdm-status' + (message ? ' show' : '') + (type ? ' ' + type : '');
+  }
+  function setExportEnabled(enabled) {
+    ['pcdmExportPcd','pcdmExportMap'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !enabled;
+    });
+  }
+  function setPreviewEmpty(message) {
+    const head = document.getElementById('pcdmThead');
+    const body = document.getElementById('pcdmTbody');
+    if (!head || !body) return;
+    head.innerHTML = '';
+    body.innerHTML = '<tr><td><div class="pcdm-empty">' + esc(message) + '</div></td></tr>';
+  }
+
+  function renderWarnings(data) {
+    const el = document.getElementById('pcdmWarnings');
+    if (!el) return;
+    const items = data.warnings.slice(0,8);
+    const extras = data.warnings.length - items.length;
+    const info = [];
+    if (data.extraMaps.length) info.push(data.extraMaps.length + ' mapa(s) do PDF não aparecem no CSV e foram ignorados.');
+    if (data.warnings.length) {
+      el.hidden = false;
+      el.innerHTML = '<strong>Confira os vínculos:</strong><ul>' + items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+        (extras > 0 ? '<li>Mais ' + extras + ' divergência(s) não exibida(s).</li>' : '') +
+        info.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    } else if (info.length) {
+      el.hidden = false;
+      el.innerHTML = '<strong>Observação:</strong><ul>' + info.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    } else {
+      el.hidden = true; el.innerHTML = '';
+    }
+  }
+  function renderPreview() {
+    if (!result) return;
+    const head = document.getElementById('pcdmThead');
+    const body = document.getElementById('pcdmTbody');
+    const rows = result.rows;
+    if (activeTab === 'pcd') {
+      head.innerHTML = '<tr><th>Nº Rota</th><th>Placa</th><th>Nº Ordem</th><th>Prev. Cheg</th><th>Motorista</th><th>KM</th><th>Volume</th><th>Nome Rota</th><th>Quant. Par</th><th>Mapa(s)</th></tr>';
+      body.innerHTML = rows.map(function (r) {
+        const hasIssue = r.warnings.length > 0;
+        return '<tr><td class="pcdm-num">' + esc(r.routeLabel) + '</td><td>' + esc(r.plate) + '</td><td>' + esc(r.vehicle || '—') + '</td><td>' + esc(durationParts(r.duration).text || '—') + '</td><td>' + esc(r.driver || '—') + '</td><td>' + esc(r.km.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})) + '</td><td>' + esc(r.volume.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})) + '</td><td>' + esc(r.routeName || '—') + '</td><td>' + esc(String(Math.round(r.deliveries))) + '</td><td>' + (r.maps.length ? r.maps.map(function (m) { return '<span class="pcdm-tag">' + esc(m.map) + '</span>'; }).join(' ') : '<span class="pcdm-tag warn">Sem mapa</span>') + (hasIssue ? ' <span class="pcdm-tag warn">Conferir</span>' : '') + '</td></tr>';
+      }).join('') || '<tr><td colspan="10"><div class="pcdm-empty">Nenhuma rota encontrada.</div></td></tr>';
+    } else {
+      head.innerHTML = '<tr><th>Nº Rota</th><th>Mapa</th><th>Placa</th><th>Veículo</th><th>KM</th></tr>';
+      const mapRows = result.mapRows;
+      body.innerHTML = mapRows.map(function (r) {
+        return '<tr><td class="pcdm-num">' + esc(String(r.routeNumber)) + '</td><td class="pcdm-num">' + esc(r.map) + '</td><td>' + esc(r.plate) + '</td><td>' + esc(r.vehicle || '—') + '</td><td>' + esc(r.km.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})) + '</td></tr>';
+      }).join('') || '<tr><td colspan="5"><div class="pcdm-empty">Nenhum mapa vinculado.</div></td></tr>';
+    }
+    document.querySelectorAll('#pcd-mapa .pcdm-tab').forEach(function (b) {
+      b.classList.toggle('active',b.dataset.tab === activeTab);
+    });
+  }
+
+  function styleCell(cell,style) { if (cell) cell.s = style; }
+  const thinBorder = {
+    top:{style:'thin',color:{rgb:'AAB8C4'}},
+    bottom:{style:'thin',color:{rgb:'AAB8C4'}},
+    left:{style:'thin',color:{rgb:'AAB8C4'}},
+    right:{style:'thin',color:{rgb:'AAB8C4'}}
+  };
+  const headerStyle = {
+    fill:{patternType:'solid',fgColor:{rgb:'D9E8F2'}},
+    font:{name:'Calibri',sz:11,bold:true,color:{rgb:'18364D'}},
+    alignment:{horizontal:'center',vertical:'center',wrapText:true},
+    border:thinBorder
+  };
+  const bodyStyle = {
+    font:{name:'Calibri',sz:10,color:{rgb:'182B3A'}},
+    alignment:{vertical:'center'},
+    border:thinBorder
+  };
+  const centerStyle = {
+    font:{name:'Calibri',sz:10,color:{rgb:'182B3A'}},
+    alignment:{horizontal:'center',vertical:'center'},
+    border:thinBorder
+  };
+  function applyRangeStyle(ws,range,style) {
+    const r = window.XLSX.utils.decode_range(range);
+    for (let R = r.s.r; R <= r.e.r; R++) {
+      for (let C = r.s.c; C <= r.e.c; C++) {
+        const ref = window.XLSX.utils.encode_cell({r:R,c:C});
+        if (ws[ref]) styleCell(ws[ref],JSON.parse(JSON.stringify(style)));
+      }
+    }
+  }
+  function addSheetMeta(ws,cols,landscape) {
+    ws['!cols'] = cols.map(function (x) { return typeof x === 'number' ? {wch:x} : x; });
+    ws['!views'] = [{showGridLines:false}];
+    ws['!margins'] = {left:0.51,right:0.51,top:0.79,bottom:0.79,header:0.31,footer:0.31};
+    ws['!pageSetup'] = {orientation:landscape?'landscape':'portrait',paperSize:9,fitToWidth:1,fitToHeight:0};
+  }
+  function buildPcdSheet() {
+    const X = window.XLSX;
+    const ws = X.utils.aoa_to_sheet([
+      ['Veículo','NºOrdem','Prev. Cheg','Motorista','KM','Volume','Nome Rota','Quant. Par']
+    ]);
+    const main = result.rows.map(function (r) {
+      return [
+        r.plate,
+        r.vehicle || '',
+        durationExcel(r.duration),
+        r.driver || '',
+        r.km,
+        r.volume,
+        r.routeName || '',
+        Math.round(r.deliveries)
+      ];
+    });
+    X.utils.sheet_add_aoa(ws,main,{origin:'A2'});
+    const mapRows = [['Mapa','Placa']].concat(result.mapRows.map(function (r) { return [Number(r.map),r.plate]; }));
+    X.utils.sheet_add_aoa(ws,mapRows,{origin:'J1'});
+    const plateRows = [['Placa','Veículo']];
+    const used = new Set();
+    result.rows.forEach(function (r) {
+      if (!used.has(r.plate)) {
+        used.add(r.plate);
+        plateRows.push([r.plate,r.vehicle || '']);
+      }
+    });
+    X.utils.sheet_add_aoa(ws,plateRows,{origin:'L1'});
+    const vanRows = [['Véiculo','Mapa','Km']];
+    result.rows.filter(function (r) {
+      return norm(r.vehicleType).indexOf('van') >= 0;
+    }).forEach(function (r) {
+      vanRows.push([r.vehicle || '',r.map ? Number(r.map) : '',r.km]);
+    });
+    X.utils.sheet_add_aoa(ws,vanRows,{origin:'P1'});
+
+    const mainEnd = Math.max(1,main.length + 1);
+    applyRangeStyle(ws,'A1:H' + mainEnd,bodyStyle);
+    applyRangeStyle(ws,'A1:H1',headerStyle);
+    if (result.mapRows.length) {
+      applyRangeStyle(ws,'J1:K' + (result.mapRows.length + 1),bodyStyle);
+      applyRangeStyle(ws,'J1:K1',headerStyle);
+    } else applyRangeStyle(ws,'J1:K1',headerStyle);
+    applyRangeStyle(ws,'L1:M' + Math.max(1,plateRows.length),bodyStyle);
+    applyRangeStyle(ws,'L1:M1',headerStyle);
+    applyRangeStyle(ws,'P1:R' + Math.max(1,vanRows.length),bodyStyle);
+    applyRangeStyle(ws,'P1:R1',headerStyle);
+
+    for (let r = 2; r <= mainEnd; r++) {
+      ['A','B','C','D','E','F','G','H'].forEach(function (c) {
+        const cell = ws[c + r];
+        if (!cell) return;
+        if (c === 'C') { cell.t = 'n'; cell.z = '[h]:mm'; cell.s = JSON.parse(JSON.stringify(centerStyle)); }
+        else if (['A','B','E','F','H'].includes(c)) cell.s = JSON.parse(JSON.stringify(centerStyle));
+        else cell.s = JSON.parse(JSON.stringify(bodyStyle));
+      });
+      if (ws['E' + r]) ws['E' + r].z = '#,##0.00';
+      if (ws['F' + r]) ws['F' + r].z = '#,##0.00';
+      if (ws['H' + r]) ws['H' + r].z = '0';
+    }
+    for (let r = 2; r <= result.mapRows.length + 1; r++) if (ws['J' + r]) ws['J' + r].z = '0';
+    for (let r = 2; r <= vanRows.length; r++) {
+      if (ws['Q' + r]) ws['Q' + r].z = '0';
+      if (ws['R' + r]) ws['R' + r].z = '#,##0.00';
+    }
+    addSheetMeta(ws,[14,10,13,18,11,12,27,12, {wch:3},{wch:12},{wch:1,hidden:true},14,10,{wch:3},{wch:3},{wch:3},11,12,11],true);
+    ws['!autofilter'] = {ref:'A1:H' + mainEnd};
+    return ws;
+  }
+  function buildMapSheet() {
+    const X = window.XLSX;
+    const rows = [['Mapa','Placa','Veículo']].concat(result.mapRows.map(function (r) {
+      return [Number(r.map),r.plate,r.vehicle || ''];
+    }));
+    const ws = X.utils.aoa_to_sheet(rows);
+    applyRangeStyle(ws,'A1:C' + Math.max(1,rows.length),bodyStyle);
+    applyRangeStyle(ws,'A1:C1',headerStyle);
+    for (let r = 2; r <= rows.length; r++) {
+      if (ws['A' + r]) { ws['A' + r].t = 'n'; ws['A' + r].z = '0'; ws['A' + r].s = JSON.parse(JSON.stringify(centerStyle)); }
+      if (ws['B' + r]) ws['B' + r].s = JSON.parse(JSON.stringify(centerStyle));
+      if (ws['C' + r]) ws['C' + r].s = JSON.parse(JSON.stringify(centerStyle));
+    }
+    addSheetMeta(ws,[14,16,12],false);
+    ws['!autofilter'] = {ref:'A1:C' + rows.length};
+    return ws;
+  }
+  function downloadWorkbook(ws,name,sheetName) {
+    const X = window.XLSX;
+    const book = X.utils.book_new();
+    X.utils.book_append_sheet(book,ws,sheetName);
+    const data = X.write(book,{bookType:'xlsx',type:'array',cellStyles:true});
+    const blob = new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); },1500);
+  }
+  async function exportPcd() {
+    if (!result) return;
+    try {
+      await ensureXLSX();
+      downloadWorkbook(buildPcdSheet(),'PCD-' + result.date + '.xlsx','PCD');
+      setStatus('Arquivo PCD exportado na ordem de roteirização.','success');
+    } catch (e) { setStatus(e.message || String(e),'error'); }
+  }
+  async function exportMap() {
+    if (!result) return;
+    if (!result.mapRows.length) {
+      setStatus('Não há mapas vinculados para exportar. Confira o PDF e a coluna Placa.','error');
+      return;
+    }
+    try {
+      await ensureXLSX();
+      downloadWorkbook(buildMapSheet(),'MAPA-' + result.date + '.xlsx','Mapa');
+      setStatus('Arquivo MAPA exportado na ordem de roteirização.','success');
+    } catch (e) { setStatus(e.message || String(e),'error'); }
+  }
+
+  async function processFiles() {
+    if (!csvFile || !pdfFile) {
+      setStatus('Selecione o CSV do roteirizador e o PDF de mapas antes de processar.','error');
+      return;
+    }
+    const processButton = document.getElementById('pcdmProcess');
+    processButton.disabled = true;
+    processButton.textContent = 'Processando...';
+    setStatus('Lendo o CSV e relacionando as placas aos mapas do PDF...', '');
+    try {
+      const routes = parseRoutes(await csvFile.text());
+      const pdfData = await parsePDFMaps(pdfFile);
+      result = buildResult(routes,pdfData);
+      setText('pcdmRoutes',result.routeCount.toLocaleString('pt-BR'));
+      setText('pcdmMaps',result.mapCount.toLocaleString('pt-BR'));
+      setText('pcdmPending',result.pending.toLocaleString('pt-BR'));
+      setText('pcdmFootInfo',result.pdfPages + ' páginas lidas · ' + result.plateCount + ' placas na matriz ativa');
+      renderWarnings(result);
+      activeTab = 'pcd';
+      renderPreview();
+      setExportEnabled(true);
+      if (result.pending || result.warnings.length) {
+        setStatus('Processamento concluído com ' + result.pending + ' rota(s) pendente(s) de vínculo. Revise os avisos antes de exportar.','error');
+      } else {
+        setStatus('Processamento concluído. As ' + result.routeCount + ' rotas foram ordenadas e vinculadas corretamente.','success');
+      }
+    } catch (e) {
+      result = null;
+      setText('pcdmRoutes','—'); setText('pcdmMaps','—'); setText('pcdmPending','—');
+      setExportEnabled(false);
+      document.getElementById('pcdmWarnings').hidden = true;
+      setPreviewEmpty('Não foi possível processar os relatórios.');
+      setStatus(e.message || String(e),'error');
+    } finally {
+      processButton.disabled = false;
+      processButton.textContent = 'Processar relatórios';
+    }
+  }
+
+  function activate(view,button,nav) {
+    document.body.classList.add('pcdm-page-active');
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('active',v === view); });
+    nav.querySelectorAll('button[data-view]').forEach(function (b) { b.classList.toggle('active',b === button); });
+    hideGenericTitle();
+    setTimeout(hideGenericTitle,80);
+    setTimeout(hideGenericTitle,250);
+  }
+  function hideGenericTitle() {
+    if (!document.body || !document.body.classList.contains('pcdm-page-active')) return;
+    document.querySelectorAll('h1,h2,h3,h4,p,small,span,div,header,[class*="title"],[id*="title"]').forEach(function (el) {
+      if (el.closest('#pcd-mapa')) return;
+      const value = norm(el.textContent || '');
+      if (value === 'pcd mapa' || value === 'pcd mapa modulo') {
+        el.style.setProperty('display','none','important');
+        el.setAttribute('data-pcdm-hidden','1');
+      }
+    });
+  }
+  function restoreGenericTitles() {
+    document.querySelectorAll('[data-pcdm-hidden="1"]').forEach(function (el) {
+      el.style.removeProperty('display'); el.removeAttribute('data-pcdm-hidden');
+    });
+  }
+
+  function init() {
+    const view = buildView();
+    if (!view) return false;
+    installStyle();
+    const nav = document.querySelector('.nav');
+    if (!nav) return false;
+    const buttonExists = nav.querySelector('button[data-view="pcd-mapa"]');
+    let button = buttonExists;
+    if (!button) {
+      button = document.createElement('button');
+      const sample = nav.querySelector('button[data-view]');
+      if (sample) {
+        button.className = sample.className.replace(/\bactive\b/g,'').trim();
+        button.innerHTML = sample.innerHTML;
+        const labels = button.querySelectorAll('span');
+        if (labels.length) labels[labels.length - 1].textContent = 'PCD/MAPA';
+        else button.textContent = 'PCD/MAPA';
+        if (norm(button.textContent).indexOf('pcd mapa') < 0) button.textContent = 'PCD/MAPA';
+        sample.parentNode.insertBefore(button,sample.nextSibling);
+      } else {
+        button.textContent = 'PCD/MAPA';
+        nav.appendChild(button);
+      }
+      button.type = 'button';
+      button.dataset.view = 'pcd-mapa';
+      button.title = 'Ordenar e exportar os relatórios PCD e MAPA';
+    }
+    if (!button.dataset.pcdmBound) {
+      button.dataset.pcdmBound = '1';
+      button.addEventListener('click',function () { activate(view,button,nav); });
+      nav.addEventListener('click',function (e) {
+        const target = e.target.closest && e.target.closest('button[data-view]');
+        if (target && target !== button) {
+          view.classList.remove('active');
+          button.classList.remove('active');
+          document.body.classList.remove('pcdm-page-active');
+          restoreGenericTitles();
+        }
+      },true);
+    }
+    if (!view.dataset.pcdmBound) {
+      view.dataset.pcdmBound = '1';
+      document.getElementById('pcdmCsv').addEventListener('change',function (e) {
+        csvFile = e.target.files && e.target.files[0] || null;
+        setText('pcdmCsvName',csvFile ? csvFile.name : 'Selecione o CSV com a coluna Número Rota');
+        result = null; setExportEnabled(false);
+      });
+      document.getElementById('pcdmPdf').addEventListener('change',function (e) {
+        pdfFile = e.target.files && e.target.files[0] || null;
+        setText('pcdmPdfName',pdfFile ? pdfFile.name : 'Selecione o PDF PW02055R');
+        result = null; setExportEnabled(false);
+      });
+      document.getElementById('pcdmMatrix').addEventListener('change',async function (e) {
+        const file = e.target.files && e.target.files[0];
+        try { await importMatrix(file); }
+        catch (err) { setStatus(err.message || String(err),'error'); }
+        e.target.value = '';
+      });
+      document.getElementById('pcdmResetMatrix').addEventListener('click',function () {
+        matrix = new Map(DEFAULT_MATRIX);
+        try { localStorage.removeItem(MATRIX_KEY); } catch (e) {}
+        setText('pcdmMatrixName','Matriz padrão · ' + matrix.size + ' placas válidas');
+        setText('pcdmMatrixState','Matriz padrão restaurada · ' + matrix.size + ' placas válidas.');
+        result = null; setExportEnabled(false);
+        setPreviewEmpty('Matriz restaurada. Processe novamente os dois relatórios.');
+        setStatus('Matriz padrão restaurada.','success');
+      });
+      document.getElementById('pcdmProcess').addEventListener('click',processFiles);
+      document.getElementById('pcdmExportPcd').addEventListener('click',exportPcd);
+      document.getElementById('pcdmExportMap').addEventListener('click',exportMap);
+      document.querySelectorAll('#pcd-mapa .pcdm-tab').forEach(function (b) {
+        b.addEventListener('click',function () { activeTab = b.dataset.tab; renderPreview(); });
+      });
+    }
+    if (view.classList.contains('active')) {
+      document.body.classList.add('pcdm-page-active');
+      hideGenericTitle();
+      setTimeout(hideGenericTitle,250);
+    }
+    if (localStorage.getItem(MATRIX_KEY)) {
+      setText('pcdmMatrixState','Matriz personalizada ativa · ' + matrix.size + ' placas válidas.');
+      setText('pcdmMatrixName','Matriz salva · ' + matrix.size + ' placas');
+    }
+    console.info('Módulo PCD/MAPA instalado.');
+    return true;
+  }
+
+  if (!init()) {
+    let attempts = 0;
+    const timer = setInterval(function () {
+      attempts++;
+      if (init() || attempts >= 60) clearInterval(timer);
+    },100);
+  }
+  if (!window.__PCDM_TITLE_OBSERVER__ && typeof MutationObserver === 'function' && document.body) {
+    window.__PCDM_TITLE_OBSERVER__ = new MutationObserver(function () {
+      if (document.body.classList.contains('pcdm-page-active')) hideGenericTitle();
+    });
+    window.__PCDM_TITLE_OBSERVER__.observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+})();

@@ -235,12 +235,16 @@
     if (!Array.isArray(rows) || !rows.length) throw new Error('A matriz não contém dados.');
     const firstA = norm(rows[0][0]);
     const firstB = norm(rows[0][1]);
+    const secondA = norm(rows[1]?.[0]);
+    const secondB = norm(rows[1]?.[1]);
     let start = 0, plateCol = 0, carCol = 1;
 
-    // FIDELIZAÇÃO.xlsx tem a ordem oficial FROTA | PLACA.
+    // FIDELIZAÇÃO.xlsx tem um título na primeira linha e cabeçalho FROTA | PLACA na segunda.
     // A aba Base Veiculos do modelo legado tem a ordem PLACA | Veículo.
     if (firstA === 'frota' && firstB === 'placa') {
       start = 1; plateCol = 1; carCol = 0;
+    } else if (secondA === 'frota' && secondB === 'placa') {
+      start = 2; plateCol = 1; carCol = 0;
     } else if (firstA.indexOf('placa') >= 0 && (firstB.indexOf('frota') >= 0 || firstB.indexOf('veiculo') >= 0)) {
       start = 1; plateCol = 0; carCol = 1;
     }

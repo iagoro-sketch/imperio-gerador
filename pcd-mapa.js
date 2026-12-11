@@ -276,7 +276,7 @@
     matrix = next;
     setText('pcdmMatrixName',file.name + ' · ' + matrix.size + ' placas salvas');
     setText('pcdmMatrixState','Fidelização personalizada ativa');
-    setStatus('Matriz atualizada. A lista será reaproveitada nas próximas execuções neste navegador.','success');
+    setStatus('FIDELIZAÇÃO atualizada. A lista será reaproveitada neste navegador.','success');
     if (result) {
       result = null;
       setPreviewEmpty('Matriz alterada. Processe novamente os dois relatórios para atualizar os vínculos.');
@@ -413,7 +413,7 @@
           '<label class="pcdm-upload"><input id="pcdmPdf" type="file" accept=".pdf"><span class="pcdm-fileicon">PDF</span><span class="pcdm-filecopy"><strong>Relatório PCD / MAPA</strong><small id="pcdmPdfName">Selecione o PDF PW02055R</small></span></label>' +
           '<label class="pcdm-upload"><input id="pcdmMatrix" type="file" accept=".csv,.txt,.xlsx,.xls"><span class="pcdm-fileicon">↔</span><span class="pcdm-filecopy"><strong>Fidelização · frota e placas</strong><small id="pcdmMatrixName">Fidelização oficial · ' + matrix.size + ' placas válidas</small></span></label>' +
         '</div>' +
-        '<div class="pcdm-matrixline"><span id="pcdmMatrixState">Fidelização oficial · placa fora da lista não recebe frota.</span><button class="pcdm-link" type="button" id="pcdmResetMatrix">Restaurar matriz padrão</button></div>' +
+        '<div class="pcdm-matrixline"><span id="pcdmMatrixState">Fidelização oficial · placa fora da lista não recebe frota.</span><button class="pcdm-link" type="button" id="pcdmResetMatrix">Restaurar FIDELIZAÇÃO oficial</button></div>' +
         '<div class="pcdm-status" id="pcdmStatus"></div>' +
         '<div class="pcdm-cards">' +
           '<div class="pcdm-card"><div class="pcdm-label">Rotas na sequência</div><div class="pcdm-value" id="pcdmRoutes">—</div></div>' +
@@ -803,7 +803,7 @@
       setTimeout(hideGenericTitle,250);
     }
     if (localStorage.getItem(MATRIX_KEY)) {
-      setText('pcdmMatrixState','Matriz personalizada ativa · ' + matrix.size + ' placas válidas.');
+      setText('pcdmMatrixState','FIDELIZAÇÃO importada · ' + matrix.size + ' placas válidas.');
       setText('pcdmMatrixName','Matriz salva · ' + matrix.size + ' placas');
     }
     console.info('Módulo PCD/MAPA instalado.');

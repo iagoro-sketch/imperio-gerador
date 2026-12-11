@@ -540,7 +540,7 @@
       ];
     });
     X.utils.sheet_add_aoa(ws,main,{origin:'A2'});
-    const mapRows = [['Mapa','Placa']].concat(result.mapRows.map(function (r) { return [Number(r.map),r.plate]; }));
+    const mapRows = [['Mapa','']].concat(result.mapRows.map(function (r) { return [Number(r.map),r.plate]; }));
     X.utils.sheet_add_aoa(ws,mapRows,{origin:'J1'});
     const plateRows = [['Placa','Veículo']];
     const used = new Set();

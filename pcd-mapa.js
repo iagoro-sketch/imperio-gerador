@@ -6,24 +6,21 @@
   if (window.__DWS_PCD_MAPA__) return;
   window.__DWS_PCD_MAPA__ = true;
 
-  const MATRIX_KEY = 'dws_pcd_mapa_vehicle_matrix_v1';
+  const MATRIX_KEY = 'dws_pcd_mapa_vehicle_matrix_v2';
+  // Lista oficial FIDELIZAÇÃO - DEZEMBRO (FROTA -> PLACA).
+  // REC0004 não consta nesta relação e, por isso, deve ser sinalizada como não autorizada.
   const DEFAULT_MATRIX_TEXT = [
-    'KXC2589=131','KQS1286=132','KWZ2557=133','KXA2444=134','KPS4341=135',
-    'KWK3031=147','KWR3150=148','KWN3426=149','KWV3428=150','KWL3695=151',
-    'LSG1442=153','LSF3422=154','LSF3423=155','LSV3489=156','KQF5452=157',
-    'KNZ5974=161','KNZ5975=162','KNZ5976=163','KNZ5977=164','LRN5575=189',
-    'LRN5576=190','LRT5645=191','LRT5646=192','LRT5644=193','LRP7842=205',
-    'LRP7844=206','LRP7845=207','LRP7846=208','KQS7970=209','KQX5753=212',
-    'LTN6078=213','LTN6079=214','LTN6080=215','LTN6082=216','KRG5262=220',
-    'LSC8378=221','LSC8379=222','LSC8380=223','LSC8381=224','KRS5434=237',
-    'KRS5435=238','KRS5436=239','LST7659=240','LSV7666=241','KRT6127=242',
-    'LSU8274=243','LRG4205=250','LRG4206=251','LRG4207=252','KXQ6273=253',
-    'KPY7678=254','KYN9082=259','LTG9844=260','LTG9845=261','LUJ9A05=276',
-    'LUK3A78=277','LTZ9E34=278','LUH8J92=279','LUT7F48=280','RKI4A72=284',
-    'RJQ3I20=285','RJB3I51=286','RKC4B73=287','RIU3I39=288','RJM5A12=291',
-    'RJM5A09=292','RKE5B86=293','RJV5I40=294','RKJ7D92=295','RKM7D29=296',
-    'RKC9H60=300','RKH9B60=301','RKF9A88=302','SRI1H67=307','SQW5J04=308',
-    'LSL5103=188','REC0004=RES'
+    'KXC2589=131','LRN5575=189','LRN5576=190','KQS7970=209','LTN6078=213',
+    'LTN6079=214','LTN6080=215','LTN6082=216','KRG5262=220','LSC8378=221',
+    'LSC8379=222','LSC8381=224','KRS5434=237','KRS5435=238','KRS5436=239',
+    'LST7659=240','LSV7666=241','KRT6127=242','LSU8274=243','LRG4205=250',
+    'LRG4206=251','LRG4207=252','KXQ6273=253','KPY7678=254','KYN9082=259',
+    'LTG9844=260','LTG9845=261','LUJ9A05=276','LUK3A78=277','LTZ9E34=278',
+    'LUT7F48=280','RKI4A72=284','RJQ3I20=285','RJB3I51=286','RKC4B73=287',
+    'RIU3I39=288','RJM5A12=291','RJM5A09=292','RKE5B86=293','RJV5I40=294',
+    'RKM7D29=296','RKC9H60=300','RKH9B60=301','RKF9A88=302','SRI1H67=307',
+    'SQW5J04=308','LRP7842=205','LRP7845=207','LRP7846=208','LUH8J92=279',
+    'LSC8380=223'
   ];
   const DEFAULT_MATRIX = new Map(DEFAULT_MATRIX_TEXT.map(function (x) {
     const p = x.split('=');
@@ -236,17 +233,27 @@
   }
   function matrixFromRows(rows) {
     if (!Array.isArray(rows) || !rows.length) throw new Error('A matriz não contém dados.');
-    let start = 0;
-    if (norm(rows[0][0]).indexOf('placa') >= 0) start = 1;
+    const firstA = norm(rows[0][0]);
+    const firstB = norm(rows[0][1]);
+    let start = 0, plateCol = 0, carCol = 1;
+
+    // FIDELIZAÇÃO.xlsx tem a ordem oficial FROTA | PLACA.
+    // A aba Base Veiculos do modelo legado tem a ordem PLACA | Veículo.
+    if (firstA === 'frota' && firstB === 'placa') {
+      start = 1; plateCol = 1; carCol = 0;
+    } else if (firstA.indexOf('placa') >= 0 && (firstB.indexOf('frota') >= 0 || firstB.indexOf('veiculo') >= 0)) {
+      start = 1; plateCol = 0; carCol = 1;
+    }
+
     const out = new Map();
     for (let i = start; i < rows.length; i++) {
-      const plate = plateKey(rows[i][0]);
-      const car = clean(rows[i][1]);
+      const plate = plateKey(rows[i][plateCol]);
+      const car = clean(rows[i][carCol]);
       if (!plate || !car) continue;
-      if (out.has(plate) && out.get(plate) !== car) throw new Error('A placa ' + plate + ' está duplicada com números de carro diferentes.');
+      if (out.has(plate) && out.get(plate) !== car) throw new Error('A placa ' + plate + ' está duplicada com números de frota diferentes.');
       out.set(plate,car);
     }
-    if (!out.size) throw new Error('Não encontrei pares de placa e número do carro na primeira e segunda colunas.');
+    if (!out.size) throw new Error('Não encontrei pares válidos de frota e placa. Use a planilha FIDELIZAÇÃO (FROTA | PLACA).');
     return out;
   }
   async function importMatrix(file) {
@@ -264,7 +271,7 @@
     saveMatrix(next);
     matrix = next;
     setText('pcdmMatrixName',file.name + ' · ' + matrix.size + ' placas salvas');
-    setText('pcdmMatrixState','Matriz personalizada ativa');
+    setText('pcdmMatrixState','Fidelização personalizada ativa');
     setStatus('Matriz atualizada. A lista será reaproveitada nas próximas execuções neste navegador.','success');
     if (result) {
       result = null;
@@ -400,9 +407,9 @@
         '<div class="pcdm-uploadgrid">' +
           '<label class="pcdm-upload"><input id="pcdmCsv" type="file" accept=".csv,.txt"><span class="pcdm-fileicon">CSV</span><span class="pcdm-filecopy"><strong>Relatório do roteirizador</strong><small id="pcdmCsvName">Selecione o CSV com a coluna Número Rota</small></span></label>' +
           '<label class="pcdm-upload"><input id="pcdmPdf" type="file" accept=".pdf"><span class="pcdm-fileicon">PDF</span><span class="pcdm-filecopy"><strong>Relatório PCD / MAPA</strong><small id="pcdmPdfName">Selecione o PDF PW02055R</small></span></label>' +
-          '<label class="pcdm-upload"><input id="pcdmMatrix" type="file" accept=".csv,.txt,.xlsx,.xls"><span class="pcdm-fileicon">↔</span><span class="pcdm-filecopy"><strong>Matriz de placas e carros</strong><small id="pcdmMatrixName">Matriz padrão · ' + matrix.size + ' placas válidas</small></span></label>' +
+          '<label class="pcdm-upload"><input id="pcdmMatrix" type="file" accept=".csv,.txt,.xlsx,.xls"><span class="pcdm-fileicon">↔</span><span class="pcdm-filecopy"><strong>Fidelização · frota e placas</strong><small id="pcdmMatrixName">Fidelização oficial · ' + matrix.size + ' placas válidas</small></span></label>' +
         '</div>' +
-        '<div class="pcdm-matrixline"><span id="pcdmMatrixState">Matriz local ativa · inclui placas válidas e veículo RES para REC0004.</span><button class="pcdm-link" type="button" id="pcdmResetMatrix">Restaurar matriz padrão</button></div>' +
+        '<div class="pcdm-matrixline"><span id="pcdmMatrixState">Fidelização oficial · placa fora da lista não recebe frota.</span><button class="pcdm-link" type="button" id="pcdmResetMatrix">Restaurar matriz padrão</button></div>' +
         '<div class="pcdm-status" id="pcdmStatus"></div>' +
         '<div class="pcdm-cards">' +
           '<div class="pcdm-card"><div class="pcdm-label">Rotas na sequência</div><div class="pcdm-value" id="pcdmRoutes">—</div></div>' +
@@ -773,11 +780,11 @@
       document.getElementById('pcdmResetMatrix').addEventListener('click',function () {
         matrix = new Map(DEFAULT_MATRIX);
         try { localStorage.removeItem(MATRIX_KEY); } catch (e) {}
-        setText('pcdmMatrixName','Matriz padrão · ' + matrix.size + ' placas válidas');
-        setText('pcdmMatrixState','Matriz padrão restaurada · ' + matrix.size + ' placas válidas.');
+        setText('pcdmMatrixName','Fidelização oficial · ' + matrix.size + ' placas válidas');
+        setText('pcdmMatrixState','Fidelização oficial restaurada · ' + matrix.size + ' placas válidas.');
         result = null; setExportEnabled(false);
         setPreviewEmpty('Matriz restaurada. Processe novamente os dois relatórios.');
-        setStatus('Matriz padrão restaurada.','success');
+        setStatus('Lista oficial FIDELIZAÇÃO restaurada.','success');
       });
       document.getElementById('pcdmProcess').addEventListener('click',processFiles);
       document.getElementById('pcdmExportPcd').addEventListener('click',exportPcd);

@@ -195,8 +195,9 @@
       const page = await pdf.getPage(pageNo);
       const content = await page.getTextContent();
       const raw = content.items.map(function (x) { return x.str || ''; }).join(' ');
-      const text = norm(raw);
-      const re = /mapa\s*:?\s*([0-9.]+)\s+veiculo\s*:?\s*([a-z0-9-]+)/g;
+      // Preserve the dot in map identifiers (e.g. 530.633); norm() removes punctuation.
+      const text = raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
+      const re = /mapa\s*:?\s*([0-9][0-9.\s]*?)\s+veiculo\s*:?\s*([a-z0-9-]+)/g;
       let m;
       while ((m = re.exec(text)) !== null) {
         const mapId = m[1].replace(/\D/g,'');
@@ -550,12 +551,16 @@
       }
     });
     X.utils.sheet_add_aoa(ws,plateRows,{origin:'L1'});
-    const vanRows = [['Véiculo','Mapa','Km']];
+    const vanRows = [['Véiculo','Mapa','Km','Volume','Entregas','Obs.']];
     result.rows.filter(function (r) {
       return norm(r.vehicleType).indexOf('van') >= 0;
     }).forEach(function (r) {
-      vanRows.push([r.vehicle || '',r.map ? Number(r.map) : '',r.km]);
+      vanRows.push([r.vehicle || '',r.map ? Number(r.map) : '',r.km,r.volume,Math.round(r.deliveries),'']);
     });
+    // Retain the manual workshop row present in the current PCD template.
+    if (!vanRows.some(function (r) { return String(r[0]) === '296'; })) {
+      vanRows.push(['296','','','','','Oficina']);
+    }
     X.utils.sheet_add_aoa(ws,vanRows,{origin:'P1'});
 
     const mainEnd = Math.max(1,main.length + 1);
@@ -567,14 +572,14 @@
     } else applyRangeStyle(ws,'J1:K1',headerStyle);
     applyRangeStyle(ws,'L1:M' + Math.max(1,plateRows.length),bodyStyle);
     applyRangeStyle(ws,'L1:M1',headerStyle);
-    applyRangeStyle(ws,'P1:R' + Math.max(1,vanRows.length),bodyStyle);
-    applyRangeStyle(ws,'P1:R1',headerStyle);
+    applyRangeStyle(ws,'P1:U' + Math.max(1,vanRows.length),bodyStyle);
+    applyRangeStyle(ws,'P1:U1',headerStyle);
 
     for (let r = 2; r <= mainEnd; r++) {
       ['A','B','C','D','E','F','G','H'].forEach(function (c) {
         const cell = ws[c + r];
         if (!cell) return;
-        if (c === 'C') { cell.t = 'n'; cell.z = '[h]:mm'; cell.s = JSON.parse(JSON.stringify(centerStyle)); }
+        if (c === 'C') { cell.t = 'n'; cell.z = '[h]:mm:ss'; cell.s = JSON.parse(JSON.stringify(centerStyle)); }
         else if (['A','B','E','F','H'].includes(c)) cell.s = JSON.parse(JSON.stringify(centerStyle));
         else cell.s = JSON.parse(JSON.stringify(bodyStyle));
       });
@@ -586,8 +591,10 @@
     for (let r = 2; r <= vanRows.length; r++) {
       if (ws['Q' + r]) ws['Q' + r].z = '0';
       if (ws['R' + r]) ws['R' + r].z = '#,##0.00';
+      if (ws['S' + r]) ws['S' + r].z = '#,##0.00';
+      if (ws['T' + r]) ws['T' + r].z = '0';
     }
-    addSheetMeta(ws,[14,10,13,18,11,12,27,12, {wch:3},{wch:12},{wch:1,hidden:true},14,10,{wch:3},{wch:3},{wch:3},11,12,11],true);
+    addSheetMeta(ws,[12.7,13,13,15.5,12.7,10.3,24.7,19.7,12.7,9.2,{wch:1,hidden:true},29.5,30.3,9.2,13,11.3,14.7,10.3,10,13,21.7],true);
     ws['!autofilter'] = {ref:'A1:H' + mainEnd};
     return ws;
   }

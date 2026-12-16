@@ -127,6 +127,11 @@
       localStorage.setItem(DAY_KEY, currentDay);
       localStorage.removeItem(STATE_KEY);
       localStorage.removeItem(MATRIX_KEY);
+      try {
+        const ui = JSON.parse(localStorage.getItem('dws_ui_state_v1') || '{}') || {};
+        ui.view = 'pcd-mapa'; ui.scrollY = 0;
+        localStorage.setItem('dws_ui_state_v1', JSON.stringify(ui));
+      } catch (_) {}
       initialCleanup = clearDailyFiles().catch(error => console.warn('[DWS workflow] limpeza inicial:', error));
     }
   } catch (_) {}
@@ -498,6 +503,16 @@
   }
   if (initialDayChanged) {
     window.dispatchEvent(new CustomEvent('dws:daily-workflow-day-changed', { detail: { day: currentDay, initial: true } }));
+    const openPcd = () => {
+      if (typeof window.go === 'function') { try { window.go('pcd-mapa'); return true; } catch (_) {} }
+      const button = document.querySelector('.nav button[data-view="pcd-mapa"]');
+      if (button) { button.click(); return true; }
+      return false;
+    };
+    if (!openPcd()) {
+      let tries = 0;
+      const timer = setInterval(() => { tries++; if (openPcd() || tries >= 50) clearInterval(timer); }, 100);
+    }
   }
   boot();
   console.info('[DWS workflow] Fluxo diário PCD → Segmentação → Priorização ativo.');

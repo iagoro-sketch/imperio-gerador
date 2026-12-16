@@ -267,17 +267,18 @@
     });
     function readChain(start, table, limit) {
       var parts = [], total = 0, seen = new Set(), current = start;
-      while (current !== FREE && current !== END && current < table.length && !seen.has(current) && total < limit) {
+      var maxSize = typeof limit === 'number' && Number.isFinite(limit) ? limit : Infinity;
+      while (current !== FREE && current !== END && current < table.length && !seen.has(current) && total < maxSize) {
         seen.add(current);
         var block = sector(current);
         parts.push(block); total += block.length;
         current = table[current];
       }
-      if (limit != null && total < limit) throw new Error('O arquivo oficial está incompleto ou corrompido.');
+      if (Number.isFinite(maxSize) && total < maxSize) throw new Error('O arquivo oficial está incompleto ou corrompido.');
       var joined = joinBytes(parts);
-      return limit == null ? joined : joined.subarray(0, limit);
+      return Number.isFinite(maxSize) ? joined.subarray(0, maxSize) : joined;
     }
-    var directory = readChain(directoryStart, fat, 1024 * 1024);
+    var directory = readChain(directoryStart, fat);
     var directoryEntries = [];
     var decoder = new TextDecoder('utf-16le');
     for (var off = 0; off + 128 <= directory.length; off += 128) {

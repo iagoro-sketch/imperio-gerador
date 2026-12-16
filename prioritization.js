@@ -80,21 +80,6 @@
     if (norm(name).includes('%') || n > 5) return Math.max(1, Math.min(5, Math.ceil(n / 20)));
     return n >= 1 && n <= 5 ? n : null;
   }
-  function scoreCommercial(value) {
-    if (value == null || clean(value) === '') return null;
-    const s = norm(value);
-    if (/(muito alta|critica|cr[ií]tica|urgente|prioridade maxima)/.test(s)) return 5;
-    if (/(alta|prioritaria|priorit[aá]ria)/.test(s)) return 4;
-    if (/(media|m[eé]dia)/.test(s)) return 3;
-    if (/(baixa)/.test(s)) return 2;
-    if (/(sem prioridade|normal|nao|não)/.test(s)) return 1;
-    const n = num(value);
-    if (n == null) return null;
-    if (n >= 0 && n <= 5) return Math.max(1, Math.min(5, n));
-    if (n <= 10) return Math.max(1, Math.min(5, Math.ceil(n / 2)));
-    if (n <= 100) return Math.max(1, Math.min(5, Math.ceil(n / 20)));
-    return null;
-  }
   function scoreRouteCriticality(value) {
     if (value == null || clean(value) === '') return null;
     const s = norm(value);

@@ -146,7 +146,7 @@
       const deliveryCount = num(x.deliveryCount != null ? x.deliveryCount :
         x.mapCount != null ? x.mapCount :
         x.deliveries != null ? x.deliveries : sourceDeliveries.value);
-      const mix = x.mixPct != null ? {value:x.mixPct,name:'% Mix do dia'} : field(x, ['% Mix do Dia','Mix do Dia','% Mix','Mix %','Mix']);
+      const mix = x.mixPct != null ? {value:x.mixPct,name:'% Mix do dia'} : {value:null,name:'% Mix do dia'};
       const matinal = Number(x.matinal || 0);
       const critical = criticalRecord({vehicle:fleet,plate:plateValue});
       const metrics = {
@@ -182,9 +182,9 @@
       if (metrics.mix != null && metrics.mix >= 4) reasons.push('Mix de SKUs do dia elevado');
       if (matinal === 1) reasons.push('1º matinal');
       else if (matinal === 2) reasons.push('2º matinal');
-      const mixSkuCount = Number.isFinite(Number(x.mixSkuCount)) ? Number(x.mixSkuCount) : null;
-      const mapCount = Number.isFinite(Number(x.mapCount)) ? Number(x.mapCount) : null;
-      const ocpBoxes = Number.isFinite(Number(x.ocpBoxes)) ? Number(x.ocpBoxes) : null;
+      const mixSkuCount = x.mixSkuCount != null && x.mixSkuCount !== '' && Number.isFinite(Number(x.mixSkuCount)) ? Number(x.mixSkuCount) : null;
+      const mapCount = x.mapCount != null && x.mapCount !== '' && Number.isFinite(Number(x.mapCount)) ? Number(x.mapCount) : null;
+      const ocpBoxes = x.ocpBoxes != null && x.ocpBoxes !== '' && Number.isFinite(Number(x.ocpBoxes)) ? Number(x.ocpBoxes) : null;
       return {
         ...x,
         vehicle: fleet || x.vehicle,
@@ -339,7 +339,7 @@
   }
 
   window.finalizePriority = function(rows, source, recalcable) {
-    const rawRows = (rows || []).map(x => ({...x, mixPct:null, mixSkuCount:null, mapCount:null, ocpBoxes:null}));
+    const rawRows = (rows || []).map(x => ({...x, mixPct:null, mixSkuCount:null, ocpBoxes:null}));
     const balanced = decorate(rawRows);
     window.__DWS_PRIORITY_BASE_ROWS__ = rawRows.map(x => ({...x}));
     window.__DWS_PRIORITY_ITEMS__ = balanced;

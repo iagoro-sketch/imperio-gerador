@@ -151,6 +151,8 @@ export default {
     }
 
     if (url.pathname === '/pcd-mapa.js') {
+      const staticPcd = await env.ASSETS.fetch(request);
+      if (staticPcd && staticPcd.ok) return staticPcd;
       return new Response(pcdMapaJs, {
         headers: {
           'content-type': 'application/javascript; charset=utf-8',
@@ -189,7 +191,8 @@ export default {
         patch.includes('/pedido-minimo.js') ? '' : '<script src="/pedido-minimo.js?v=2"><\\/script>',
         patch.includes('/pcd-mapa.js') ? '' : '<script src="/pcd-mapa.js?v=35-10-53"><\\/script>',
         patch.includes('/status-card-cleanup.js') ? '' : '<script src="/status-card-cleanup.js?v=20261216-1"><\\/script>',
-        patch.includes('/prioritization.js') ? '' : '<script src="/prioritization.js?v=20261216-17"><\\/script>'
+        patch.includes('/prioritization.js') ? '' : '<script src="/prioritization.js?v=20261216-17"><\\/script>',
+        patch.includes('/daily-workflow.js') ? '' : '<script src="/daily-workflow.js?v=20261216-1"><\\/script>'
       ].join('');
       const html = patchTags
         ? shell.slice(0, end) + patchTags + shell.slice(end)

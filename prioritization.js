@@ -11,7 +11,7 @@
   const CRITICAL = [{"fleet":241,"plate":"LSV7666","driver":"IVANILDO","driverCode":892,"helper1":"EVANDRO","helper1Code":1895,"helper2":"GUSTAVO","helper2Code":2082,"route":"MERCADOS / PONTA"},{"fleet":216,"plate":"LTN6082","driver":"GOMES","driverCode":2036,"helper1":"KAIO","helper1Code":2085,"helper2":"FABIO","helper2Code":2094,"route":"MERCADOS / VILA SAO LUIZ / METROPOLE"},{"fleet":239,"plate":"KRS5436","driver":"MAURIR","driverCode":1853,"helper1":"DA ROCHA","helper1Code":1995,"helper2":"LIMA","helper2Code":2000,"route":"PARADA ANGELICA"},{"fleet":242,"plate":"KRT6127","driver":"BUARQUE","driverCode":2108,"helper1":"KAUA","helper1Code":2096,"helper2":"CARDOSO","helper2Code":2081,"route":"NILO PECANHA / CENTRO"},{"fleet":251,"plate":"LRG4206","driver":"LEANDRO","driverCode":1832,"helper1":"FLAVIO PATRICK","helper1Code":1982,"helper2":"SILVA","helper2Code":2014,"route":"SARACURUNA"},{"fleet":260,"plate":"LTG9844","driver":"PAULO SERGIO","driverCode":2039,"helper1":"SILVEIRA","helper1Code":2074,"helper2":"CRISTIANBERGUE","helper2Code":869,"route":"FIGUEIRA / PILAR / PARQUE ELDORADO"},{"fleet":280,"plate":"LUT7F48","driver":"VIANA","driverCode":2040,"helper1":"VALDINEI","helper1Code":305,"helper2":"RICHARDSON","helper2Code":1978,"route":"XEREM / VILA CANAA / SANTO ANTONIO"},{"fleet":286,"plate":"RJB3I51","driver":"PAULISTA","driverCode":2063,"helper1":"QUEIROZ","helper1Code":2080,"helper2":"FELICIANO","helper2Code":1830,"route":"25 DE AGOSTO / VILA OPERARIA"},{"fleet":288,"plate":"RIU3I39","driver":"ITAMAR","driverCode":2057,"helper1":"DANIEL","helper1Code":2087,"helper2":"PATRICK","helper2Code":1804,"route":"MERCADOS"},{"fleet":300,"plate":"RKC9H60","driver":"BASTOS","driverCode":99,"helper1":"LUCAS","helper1Code":2061,"helper2":"ALEX","helper2Code":1880,"route":"MERCADOS"},{"fleet":307,"plate":"SRI1H67","driver":"RAFAEL","driverCode":1913,"helper1":"HUGO","helper1Code":1985,"helper2":"ADSON","helper2Code":2097,"route":"MERCADOS / FIGUEIRA / SANTA CRUZ / XEREM"},{"fleet":214,"plate":"LTN6079","driver":"ANDRE","driverCode":872,"helper1":"DUARTE","helper1Code":2088,"helper2":"RICHARD","helper2Code":2100,"route":"JARDIM GRAMACHO / SARAPUI / LEOPOLDINA / LAUREANO / CHOPIN"},{"fleet":221,"plate":"LSC8378","driver":"ANDRADE","driverCode":2024,"helper1":"LUA","helper1Code":1992,"helper2":"FARIAS","helper2Code":1963,"route":"CHOPP"},{"fleet":237,"plate":"KRS5434","driver":"GABRIEL","driverCode":2059,"helper1":"ELDER","helper1Code":2095,"helper2":"NATHAN","helper2Code":1857,"route":"VILA SAO LUIZ / CAROLINA / COPACABANA / ITATIAIA / RONDON"}];
   const byPlate = new Map(CRITICAL.map(x => [plate(x.plate), x]));
   const byFleet = new Map(CRITICAL.map(x => [String(x.fleet), x]));
-  const weights = { distance: 25, eta: 20, occupancy: 20, mix: 15, commercial: 15, matinal: 5 };
+  const weights = { deliveries: 30, mix: 25, occupancy: 20, distance: 10, eta: 10, matinal: 5 };
 
   const norm = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9%]+/g, ' ').trim();
   const clean = v => String(v == null ? '' : v).trim();
@@ -129,6 +129,23 @@
   function describeScore(value, suffix='') {
     return value == null ? 'N/D' : String(value) + suffix;
   }
+  function scoreDeliveries(value) {
+    const n = num(value);
+    if (n == null || n <= 0) return null;
+    if (n === 1) return 1;
+    if (n <= 3) return 2;
+    if (n <= 6) return 3;
+    if (n <= 9) return 4;
+    return 5;
+  }
+  function concentrationFactor(deliveries) {
+    if (deliveries == null || deliveries <= 0) return 1;
+    if (deliveries === 1) return 0.60;
+    if (deliveries <= 3) return 0.75;
+    if (deliveries <= 6) return 0.88;
+    if (deliveries <= 9) return 0.95;
+    return 1;
+  }
   function decorate(rows) {
     const list = (rows || []).map(row => {
       const x = {...row};
@@ -140,16 +157,19 @@
       const volume = num(x.volume != null ? x.volume : sourceVolume.value);
       const sourceEta = field(x, ['Prev. Cheg','Previsão Chegada','ETA','Tempo Estimado']);
       const arrival = x.arrival || sourceEta.value || '';
-      const mix = x.mixPct != null ? {value:x.mixPct,name:'% Mix'} : field(x, ['% Mix','Mix %','Mix Histórico','Mix Historico','Mix']);
-      const commercial = x.commercialPriority != null ? {value:x.commercialPriority,name:'Prioridade Comercial'} : field(x, ['Prioridade Comercial','Prioridade de Vendas','Prioridade Vendas','Comercial']);
+      const sourceDeliveries = field(x, ['Quant. Par','Quantidade de Paradas','Qtd. Paradas','Entregas','Número de Entregas','Mapas','Nº Mapas']);
+      const deliveryCount = num(x.deliveryCount != null ? x.deliveryCount :
+        x.mapCount != null ? x.mapCount :
+        x.deliveries != null ? x.deliveries : sourceDeliveries.value);
+      const mix = x.mixPct != null ? {value:x.mixPct,name:'% Mix do dia'} : field(x, ['% Mix do Dia','Mix do Dia','% Mix','Mix %','Mix']);
       const matinal = Number(x.matinal || 0);
       const critical = criticalRecord({vehicle:fleet,plate:plateValue});
       const metrics = {
+        deliveries: scoreDeliveries(deliveryCount),
+        mix: scoreMix(mix.value, mix.name),
+        occupancy: scoreOccupancy(volume),
         distance: scoreDistance(km),
         eta: scoreEta(arrival),
-        occupancy: scoreOccupancy(volume),
-        mix: scoreMix(mix.value, mix.name),
-        commercial: scoreCommercial(commercial.value),
         matinal: matinal === 1 ? 5 : matinal === 2 ? 3 : matinal === 3 ? 0 : null
       };
       let weightUsed = 0, weighted = 0;
@@ -159,19 +179,27 @@
         weightUsed += weight;
         weighted += weight * (metric / 5);
       }
-      const score = weightUsed ? Math.round(weighted / weightUsed * 100) : 0;
+      const baseScore = weightUsed ? Math.round(weighted / weightUsed * 100) : 0;
+      const factor = concentrationFactor(deliveryCount);
+      const score = Math.round(baseScore * factor);
       const tier = critical ? 1 : 3;
       const priority = (tier === 1 ? 1000 : 0) + score;
       const reasons = [];
       if (critical) reasons.push('Rota crítica oficial');
+      if (deliveryCount === 1 && metrics.occupancy != null && metrics.occupancy >= 4) {
+        reasons.push('Volume concentrado em apenas 1 entrega; prioridade reduzida');
+      } else if (metrics.deliveries != null && metrics.deliveries >= 4) {
+        reasons.push('Múltiplas entregas na carga');
+      }
       if (metrics.distance != null && metrics.distance >= 4) reasons.push('Distância elevada');
       if (metrics.eta != null && metrics.eta >= 4) reasons.push('Chegada prevista tardia');
-      if (metrics.occupancy != null && metrics.occupancy >= 4) reasons.push('Ocupação alta');
-      if (metrics.mix != null && metrics.mix >= 4) reasons.push('Mix elevado');
-      if (metrics.commercial != null && metrics.commercial >= 4) reasons.push('Prioridade comercial');
+      if (metrics.occupancy != null && metrics.occupancy >= 4) reasons.push('Volume alto');
+      if (metrics.mix != null && metrics.mix >= 4) reasons.push('Mix de SKUs do dia elevado');
       if (matinal === 1) reasons.push('1º matinal');
       else if (matinal === 2) reasons.push('2º matinal');
-      const coveragePct = Math.round(weightUsed);
+      const mixSkuCount = Number.isFinite(Number(x.mixSkuCount)) ? Number(x.mixSkuCount) : null;
+      const mapCount = Number.isFinite(Number(x.mapCount)) ? Number(x.mapCount) : null;
+      const ocpBoxes = Number.isFinite(Number(x.ocpBoxes)) ? Number(x.ocpBoxes) : null;
       return {
         ...x,
         vehicle: fleet || x.vehicle,
@@ -179,28 +207,33 @@
         volume,
         km,
         arrival,
+        deliveryCount,
+        mapCount,
+        ocpBoxes,
         mixPct: mix.value == null ? null : num(mix.value),
-        mixSkuCount: Number.isFinite(Number(x.mixSkuCount)) ? Number(x.mixSkuCount) : null,
-        commercialPriority: commercial.value == null ? null : commercial.value,
+        mixSkuCount,
         metrics,
         critical: !!critical,
         criticalRoute: critical ? critical.route : '',
         criticalDriver: critical ? critical.driver : '',
         priorityTier: tier,
-        priorityClass: tier === 1 ? 'CRÍTICA' : tier === 2 ? 'ALTA' : 'NORMAL',
+        priorityClass: tier === 1 ? 'CRÍTICA' : 'NORMAL',
         score,
+        baseScore,
+        concentrationFactor: factor,
         priority,
-        coveragePct,
-        reason: reasons.length ? reasons.join(' · ') : 'Critérios disponíveis da matriz',
+        coveragePct: Math.round(weightUsed),
+        reason: reasons.length ? reasons.join(' · ') : 'Critérios disponíveis da carga do dia',
         scoreDetails: [
+          'Entregas ' + describeScore(metrics.deliveries, '/5') + (deliveryCount == null ? '' : ' (' + deliveryCount + ')'),
+          'Mix do dia ' + describeScore(metrics.mix, '/5') + (mixSkuCount == null ? '' : ' (' + mixSkuCount + ' SKUs)'),
+          'Volume ' + describeScore(metrics.occupancy, '/5'),
           'KM ' + describeScore(metrics.distance, '/5'),
           'ETA ' + describeScore(metrics.eta, '/5'),
-          'Ocupação ' + describeScore(metrics.occupancy, '/5'),
-          'Mix ' + describeScore(metrics.mix, '/5') + (Number.isFinite(Number(x.mixSkuCount)) ? ' (' + Number(x.mixSkuCount) + ' SKUs/90d)' : ''),
-          'Comercial ' + describeScore(metrics.commercial, '/5'),
-          'Matinal ' + (metrics.matinal == null ? 'N/D' : describeScore(metrics.matinal, '/5'))
+          'Matinal ' + (metrics.matinal == null ? 'N/D' : describeScore(metrics.matinal, '/5')),
+          deliveryCount == null ? 'Concentração N/D' : 'Fator de distribuição ' + Math.round(factor * 100) + '%'
         ].join(' · '),
-        _priorityEngine: 1
+        _priorityEngine: 2
       };
     });
     const best = new Map();
@@ -229,10 +262,11 @@
         plate(field(y,['Veículo','Placa','Placas']).value) === plate(x.plate) ||
         clean(field(y,['NºOrdem','Número Ordem','Frota']).value).replace(/\D/g,'') === clean(x.vehicle)
       ) || {};
+      const sourceDeliveries = field(r, ['Quant. Par','Quantidade de Paradas','Qtd. Paradas','Entregas','Número de Entregas']);
       return {
         ...x,
-        mixPct: field(r, ['% Mix','Mix %','Mix Histórico','Mix Historico','Mix']).value,
-        commercialPriority: field(r, ['Prioridade Comercial','Prioridade de Vendas','Prioridade Vendas','Comercial']).value,
+        deliveryCount: x.deliveryCount != null ? x.deliveryCount :
+          x.deliveries != null ? x.deliveries : sourceDeliveries.value
       };
     });
     return decorate(enriched);
@@ -246,7 +280,6 @@
   }
 
   let mixRequestSequence = 0;
-  let mixPeriodLabel = 'últimos 90 dias';
 
   function localISODate(date) {
     return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
@@ -261,26 +294,20 @@
     }
   }
 
-  async function loadHistoricalMix(baseRows, source, recalcable) {
+  async function loadDailyMix(baseRows, source, recalcable) {
     const requestId = ++mixRequestSequence;
-    const today = new Date();
-    const fromDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    fromDate.setDate(fromDate.getDate() - 89);
-    const from = localISODate(fromDate);
-    const to = localISODate(today);
-    mixPeriodLabel = from + ' a ' + to;
-    setMixStatus('Consultando mix SKU OCP (' + mixPeriodLabel + ')…', 'loading');
-
+    const today = localISODate(new Date());
+    setMixStatus('Consultando mix OCP da carga de ' + today + '…', 'loading');
     try {
       const response = await fetch('/api/priority-mix', {
         method: 'POST',
         credentials: 'same-origin',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({from, to})
+        body: JSON.stringify({from:today, to:today})
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) {
-        throw new Error(payload.error || 'Não foi possível consultar o mix histórico.');
+        throw new Error(payload.error || 'Não foi possível consultar o mix da carga do dia.');
       }
       if (requestId !== mixRequestSequence) return;
 
@@ -288,7 +315,9 @@
         plate(item.plate),
         {
           mixPct: Number(item.mix_percent),
-          mixSkuCount: Number(item.product_count) || 0
+          mixSkuCount: Number(item.product_count) || 0,
+          mapCount: Number(item.map_count) || 0,
+          boxCount: Number(item.box_count) || 0
         }
       ]));
       const enriched = (baseRows || []).map(row => {
@@ -298,35 +327,41 @@
           ...row,
           mixPct: info && Number.isFinite(info.mixPct) ? info.mixPct : null,
           mixSkuCount: info ? info.mixSkuCount : null,
-          mixSource: info ? 'OCP' : null
+          mapCount: info ? info.mapCount : null,
+          deliveryCount: info && info.mapCount > 0 ? info.mapCount : (row.deliveryCount || row.deliveries || null),
+          ocpBoxes: info ? info.boxCount : null,
+          mixSource: info ? 'OCP do dia' : null
         };
       });
 
       window.__DWS_PRIORITY_BASE_ROWS__ = enriched.map(x => ({...x}));
       const balanced = decorate(enriched);
       window.__DWS_PRIORITY_ITEMS__ = balanced;
-      window.__DWS_PRIORITY_SOURCE__ = (source || 'Matriz / PCD') + ' + Mix OCP 90d';
-      setMixStatus(
-        'Mix atualizado pelo OCP: ' + mixByPlate.size + ' placas com histórico. Critério: SKUs distintos / 90 dias.',
-        'ok'
-      );
+      window.__DWS_PRIORITY_SOURCE__ = (source || 'Matriz / PCD') + ' + Mix OCP do dia';
+      if (!mixByPlate.size) {
+        setMixStatus('Sem linhas OCP para ' + today + '. Mix e mapas do OCP ficam N/D; nenhum histórico será usado.', 'warn');
+      } else {
+        const matched = enriched.filter(x => x.mixSource === 'OCP do dia').length;
+        setMixStatus('Mix diário atualizado: ' + mixByPlate.size + ' placas no OCP; ' + matched + ' correspondências na priorização. SKUs e mapas da carga de ' + today + '.', 'ok');
+      }
       originalFinalize.call(this, balanced, window.__DWS_PRIORITY_SOURCE__, recalcable);
     } catch (error) {
       if (requestId !== mixRequestSequence) return;
-      console.warn('Mix histórico não disponível para a priorização:', error);
-      setMixStatus('Mix OCP indisponível nesta atualização; demais critérios continuam calculados. ' + (error.message || ''), 'warn');
+      console.warn('Mix OCP do dia não disponível:', error);
+      setMixStatus('Mix da carga do dia indisponível. Não será substituído por histórico. ' + (error.message || ''), 'warn');
       renderPriority();
     }
   }
 
   window.finalizePriority = function(rows, source, recalcable) {
-    const rawRows = (rows || []).map(x => ({...x, mixPct:null, mixSkuCount:null}));
+    const rawRows = (rows || []).map(x => ({...x, mixPct:null, mixSkuCount:null, mapCount:null, ocpBoxes:null}));
     const balanced = decorate(rawRows);
     window.__DWS_PRIORITY_BASE_ROWS__ = rawRows.map(x => ({...x}));
     window.__DWS_PRIORITY_ITEMS__ = balanced;
     window.__DWS_PRIORITY_SOURCE__ = source || 'Matriz / PCD + rotas críticas';
+    setMixStatus('Aguardando o mix OCP da carga de hoje…', 'loading');
     originalFinalize.call(this, balanced, window.__DWS_PRIORITY_SOURCE__, recalcable);
-    loadHistoricalMix(rawRows, source, recalcable);
+    loadDailyMix(rawRows, source, recalcable);
   };
 
   window.recalcPriorityNow = function(showMsg) {
@@ -343,7 +378,111 @@
     });
   }
 
+  function ensureXLSX() {
+    if (window.XLSX) return Promise.resolve();
+    if (window.__DWS_PRIORITY_XLSX_PROMISE__) return window.__DWS_PRIORITY_XLSX_PROMISE__;
+    window.__DWS_PRIORITY_XLSX_PROMISE__ = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+      script.onload = () => window.XLSX ? resolve() : reject(new Error('Biblioteca Excel não inicializou.'));
+      script.onerror = () => reject(new Error('Não foi possível carregar a biblioteca Excel.'));
+      document.head.appendChild(script);
+    });
+    return window.__DWS_PRIORITY_XLSX_PROMISE__;
+  }
+
+  function priorityExportRows() {
+    return (window.__DWS_PRIORITY_ITEMS__ || []).map((x,i) => ({
+      'Ordem': i + 1,
+      'Classe': x.priorityClass || 'NORMAL',
+      'Frota': x.vehicle || '',
+      'Placa': x.plate || '',
+      'Rota': x.route || '',
+      'Entregas / Mapas': x.deliveryCount == null ? '' : x.deliveryCount,
+      'SKUs distintos do dia': x.mixSkuCount == null ? '' : x.mixSkuCount,
+      'Mix diário (%)': x.mixPct == null ? '' : x.mixPct,
+      'Caixas OCP do dia': x.ocpBoxes == null ? '' : x.ocpBoxes,
+      'Volume PCD': x.volume == null ? '' : x.volume,
+      'KM': x.km == null ? '' : x.km,
+      'Previsão de chegada': x.arrival || '',
+      'Matinal': Number(x.matinal)===1 ? '1º' : Number(x.matinal)===2 ? '2º' : Number(x.matinal)===3 ? 'Demais' : '',
+      'Pontuação final': x.score,
+      'Pontuação antes da distribuição': x.baseScore,
+      'Fator de distribuição (%)': Math.round((x.concentrationFactor || 1) * 100),
+      'Cobertura dos critérios (%)': x.coveragePct,
+      'Motivo': x.reason || '',
+      'Detalhamento': x.scoreDetails || ''
+    }));
+  }
+
+  function exportPriorityExcel() {
+    const rows = priorityExportRows();
+    if (!rows.length) { alert('Carregue a Matriz / PCD antes de exportar.'); return; }
+    ensureXLSX().then(() => {
+      const X = window.XLSX;
+      const book = X.utils.book_new();
+      const ws = X.utils.json_to_sheet(rows);
+      ws['!autofilter'] = {ref:'A1:S' + (rows.length + 1)};
+      ws['!freeze'] = {xSplit:4,ySplit:1};
+      ws['!cols'] = [8,14,10,12,34,16,18,14,16,14,10,18,12,14,20,18,18,18,64].map(wch => ({wch}));
+      X.utils.book_append_sheet(book, ws, 'Prioridades');
+      const today = localISODate(new Date());
+      const logic = [
+        ['INTELIGÊNCIA DE CARREGAMENTO', 'REGRA'],
+        ['Data-base do mix', today + ' (somente carga do dia; sem histórico)'],
+        ['Rotas críticas', 'As 14 rotas do cadastro oficial permanecem no primeiro nível.'],
+        ['Entregas / mapas', '30% · 1 entrega=1 ponto; 2–3=2; 4–6=3; 7–9=4; 10 ou mais=5.'],
+        ['Mix do dia', '25% · SKUs distintos por placa na carga de hoje, comparados com a maior variedade do dia.'],
+        ['Volume / ocupação', '20% · volume da linha PCD, com a regra de ocupação já usada pelo painel.'],
+        ['Distância', '10% · KM da rota.'],
+        ['Previsão de chegada', '10% · quanto mais tarde, maior a pontuação.'],
+        ['Matinal', '5% · 1º matinal=5; 2º=3; demais=0.'],
+        ['Distribuição', 'A pontuação é reduzida quando a carga está concentrada em poucas entregas: 1=60%; 2–3=75%; 4–6=88%; 7–9=95%; 10+=100%.'],
+        ['Prioridade comercial', 'Ignorada; não participa do cálculo.'],
+        ['Dados ausentes', 'Critérios sem fonte ficam N/D e são excluídos da média, sem pontos inventados.'],
+        ['Sem OCP do dia', 'Mix, SKUs e mapas OCP ficam em branco/N/D; o painel não utiliza dados históricos.'],
+        ['Score', 'Média ponderada dos critérios disponíveis (0–100), multiplicada pelo fator de distribuição.']
+      ];
+      const wl = X.utils.aoa_to_sheet(logic);
+      wl['!cols'] = [{wch:26},{wch:110}];
+      X.utils.book_append_sheet(book, wl, 'Lógica');
+      const filename = 'Prioridades-' + today + '.xlsx';
+      X.writeFile(book, filename);
+    }).catch(error => alert(error.message || 'Falha ao exportar Excel.'));
+  }
+
+  function printPriority() {
+    const rows = priorityExportRows();
+    if (!rows.length) { alert('Carregue a Matriz / PCD antes de imprimir.'); return; }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) { alert('Permita pop-ups para imprimir a priorização.'); return; }
+    const headers = Object.keys(rows[0]);
+    const esc = value => escapeHtml(value == null ? '' : value);
+    const table = '<table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
+      rows.map(row => '<tr>' + headers.map(h => '<td>' + esc(row[h]) + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table>';
+    const today = localISODate(new Date());
+    printWindow.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Prioridades ' + today + '</title>' +
+      '<style>body{font:10px Arial,sans-serif;color:#17212b;margin:18px}h1{font-size:18px;margin:0 0 4px}p{font-size:10px;color:#52606d;margin:0 0 14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd3da;padding:5px 6px;text-align:left;vertical-align:top}th{background:#e9eef3;font-weight:700}tr:nth-child(even){background:#f7f9fb}@page{size:landscape;margin:10mm}@media print{body{margin:0}}</style>' +
+      '</head><body><h1>Prioridades de carregamento</h1><p>Data: ' + today + ' · Mix apenas da carga do dia · Prioridade comercial ignorada</p>' + table +
+      '<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
+    printWindow.document.close();
+  }
+
+  function ensurePriorityActions() {
+    const heading = document.querySelector('#priority .sectiontitle');
+    if (!heading || document.getElementById('priorityActions')) return;
+    const actions = document.createElement('div');
+    actions.id = 'priorityActions';
+    actions.className = 'priority-actions';
+    actions.innerHTML = '<button type="button" id="priorityPrintBtn">Imprimir</button><button type="button" id="priorityExcelBtn">Exportar Excel</button>';
+    heading.insertAdjacentElement('afterend', actions);
+    document.getElementById('priorityPrintBtn').addEventListener('click', printPriority);
+    document.getElementById('priorityExcelBtn').addEventListener('click', exportPriorityExcel);
+  }
+
   window.renderPriority = function() {
+    ensurePriorityActions();
     const rows = window.__DWS_PRIORITY_ITEMS__ || [];
     const setText = (id, value) => { const el=document.getElementById(id); if(el)el.textContent=value; };
     setText('prioVehicles', rows.length);
@@ -355,11 +494,11 @@
     if (maxLabel) maxLabel.textContent = 'Rotas críticas';
 
     const section = document.querySelector('#priority .sectiontitle p');
-    if (section) section.textContent = 'Rotas críticas primeiro; demais cargas balanceadas por distância, chegada, ocupação, mix, prioridade comercial e matinal.';
+    if (section) section.textContent = 'Rotas críticas primeiro; demais cargas priorizadas por entregas, mix de SKUs do dia, volume, KM, chegada e matinal.';
     const table = document.querySelector('#priority table');
     if (table) {
       const head = table.querySelector('thead tr');
-      if (head) head.innerHTML = '<th>#</th><th>Classe</th><th>Frota</th><th>Placa</th><th>Rota</th><th class="num">Volume</th><th class="num">KM</th><th>Chegada</th><th>Matinal</th><th class="num">Score</th><th>Motivos / critérios</th>';
+      if (head) head.innerHTML = '<th>#</th><th>Classe</th><th>Frota</th><th>Placa</th><th>Rota</th><th class="num">Volume</th><th class="num">Entregas</th><th class="num">SKUs hoje</th><th class="num">KM</th><th>Chegada</th><th>Matinal</th><th class="num">Score</th><th>Motivos / critérios</th>';
     }
     const body = document.getElementById('priorityBody');
     if (body) {
@@ -368,9 +507,9 @@
         const badge = x.priorityClass === 'CRÍTICA' ? '<span class="priority-class critical">CRÍTICA</span>' :
           '<span class="priority-class normal">NORMAL</span>';
         const eta = clean(x.arrival) || '-';
-        const mix = x.metrics.mix == null ? 'N/D' : String(x.metrics.mix) + '/5';
-        const mixProducts = Number.isFinite(Number(x.mixSkuCount)) ? ' · ' + Number(x.mixSkuCount) + ' SKUs/90d' : '';
-        const commercial = x.metrics.commercial == null ? 'N/D' : String(x.metrics.commercial) + '/5';
+        const mix = x.mixSkuCount == null ? 'N/D' : String(x.mixSkuCount);
+        const mixPct = x.mixPct == null ? '' : ' · ' + String(x.mixPct).replace('.',',') + '%';
+        const deliveries = x.deliveryCount == null ? 'N/D' : String(x.deliveryCount);
         const explanation = escapeHtml(x.reason);
         const details = escapeHtml(x.scoreDetails);
         return '<tr class="priority-row '+cls+'">'+
@@ -378,22 +517,24 @@
           '<td><b>'+escapeHtml(x.vehicle||'-')+'</b></td><td>'+escapeHtml(x.plate||'-')+'</td>'+
           '<td>'+escapeHtml(x.route||'-')+'</td>'+
           '<td class="num">'+(x.volume == null ? '-' : x.volume.toLocaleString('pt-BR',{maximumFractionDigits:1}))+'</td>'+
+          '<td class="num">'+deliveries+'</td><td class="num">'+mix+mixPct+'</td>'+
           '<td class="num">'+(x.km == null ? '-' : x.km.toLocaleString('pt-BR',{maximumFractionDigits:1}))+'</td>'+
           '<td>'+escapeHtml(eta)+'</td><td>'+escapeHtml(Number(x.matinal)===1?'1º':Number(x.matinal)===2?'2º':Number(x.matinal)===3?'Demais':'N/D')+'</td>'+
           '<td class="num"><b>'+x.score+'/100</b><small class="priority-coverage">'+x.coveragePct+'% dados</small></td>'+
-          '<td><b>'+explanation+'</b><small class="priority-details">Mix '+mix+mixProducts+' · Comercial '+commercial+' · '+details+'</small></td></tr>';
-      }).join('') : '<tr><td colspan="11" class="empty">Carregue a Matriz / PCD.</td></tr>';
+          '<td><b>'+explanation+'</b><small class="priority-details">'+details+'</small></td></tr>';
+      }).join('') : '<tr><td colspan="13" class="empty">Carregue a Matriz / PCD.</td></tr>';
     }
     const panels = document.querySelectorAll('#priority .twocol > .card.pad');
     if (panels[1]) panels[1].innerHTML =
       '<h3 style="font-size:13px;margin:0 0 10px">Inteligência de carregamento</h3>'+
-      '<p class="muted" style="font-size:10px;line-height:1.6">1. <b>Rota crítica oficial</b>: classe absoluta, sempre antes das demais. '+
-      '2. Dentro de cada classe, score normalizado de 0 a 100 usando distância, ETA, ocupação, mix, prioridade comercial, matinal. '+
-      '3. Critérios sem fonte aparecem como <b>N/D</b> e não recebem pontos artificiais; o percentual de dados mostra a cobertura do score.</p>'+
+      '<p class="muted" style="font-size:10px;line-height:1.6">1. <b>Rota crítica oficial</b>: permanece no primeiro nível. '+
+      '2. Demais rotas: entregas/mapas (30%), mix de SKUs do dia (25%), volume (20%), KM (10%), previsão de chegada (10%) e matinal (5%). '+
+      '3. O volume é ajustado pela distribuição: 1 entrega aplica 60% da pontuação; 2–3 aplicam 75%; 4–6 aplicam 88%; 7–9 aplicam 95%; 10 ou mais não reduz. '+
+      '4. Critérios sem fonte aparecem como <b>N/D</b> e não recebem pontos artificiais.</p>'+
       '<div class="priority-legend"><span class="priority-class critical">CRÍTICA</span> Cadastro oficial de rotas críticas '+
-      '<span class="priority-class normal">NORMAL</span> Demais rotas, ordenadas pelo score balanceado.</div>'+
-      '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP: aguardando carregamento da matriz.</div>'+
-      '<div class="alert show warn" style="margin-top:10px">Mix calculado pela variedade de SKUs distintos por placa nos últimos 90 dias. Prioridade comercial permanece N/D sem uma fonte comercial explícita.</div>';
+      '<span class="priority-class normal">NORMAL</span> Demais rotas, ordenadas pelo score operacional.</div>'+
+      '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP do dia: aguardando carregamento.</div>'+
+      '<div class="alert show warn" style="margin-top:10px">A prioridade comercial foi retirada. O mix usa apenas SKUs distintos da carga do dia; não consulta histórico. Sem carga OCP do dia, o critério fica N/D.</div>';
     const savedMixStatus = window.__DWS_PRIORITY_MIX_STATUS__;
     if (savedMixStatus) setMixStatus(savedMixStatus.message, savedMixStatus.tone);
   };
@@ -412,7 +553,11 @@
     '#priority .priority-mix-status.ok{background:rgba(46,160,120,.12);color:#8fe0c0}',
     '#priority .priority-mix-status.warn{background:rgba(190,145,60,.12);color:#e3c68b}',
     '#priority .priority-mix-status.loading{background:rgba(90,130,190,.12);color:#a8c8ec}',
-    '#priority .priority-legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:10px;color:#9bb1c8}'
+    '#priority .priority-legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:10px;color:#9bb1c8}',
+    '#priority .priority-actions{display:flex;justify-content:flex-end;gap:8px;margin:10px 0 14px}',
+    '#priority .priority-actions button{border:1px solid #31516d;background:#10283d;color:#dceaf7;border-radius:8px;padding:8px 12px;font-size:11px;font-weight:700;cursor:pointer}',
+    '#priority .priority-actions button:last-child{background:#d6e8f8;color:#10263b;border-color:#d6e8f8}',
+    '@media print{body *{visibility:hidden!important}#priority,#priority *{visibility:visible!important}#priority{position:absolute;left:0;top:0;width:100%}#priorityActions{display:none!important}}'
   ].join('');
   document.head.appendChild(style);
 
@@ -430,5 +575,6 @@
     if (btn) btn.onclick = () => window.autoPlaceYard();
   }
 
+  ensurePriorityActions();
   console.info('Motor inteligente de Priorização carregado. Rotas críticas:', CRITICAL.length);
 })();

@@ -274,6 +274,7 @@
     const next = matrixFromRows(rows);
     saveMatrix(next);
     matrix = next;
+    if (window.DWSWorkflow) window.DWSWorkflow.invalidate('pcd');
     setText('pcdmMatrixName',file.name + ' · ' + matrix.size + ' placas salvas');
     setText('pcdmMatrixState','Fidelização personalizada ativa');
     setStatus('FIDELIZAÇÃO atualizada. A lista será reaproveitada neste navegador.','success');
@@ -734,6 +735,8 @@
       } else {
         setStatus('Processamento concluído. As ' + result.routeCount + ' rotas foram ordenadas e vinculadas corretamente.','success');
       }
+      window.__DWS_PCD_RESULT__ = result;
+      window.dispatchEvent(new CustomEvent('dws:pcd-ready',{detail:{date:result.date,routeCount:result.routeCount,mapCount:result.mapCount,pending:result.pending}}));
     } catch (e) {
       result = null;
       setText('pcdmRoutes','—'); setText('pcdmMaps','—'); setText('pcdmPending','—');
@@ -844,6 +847,7 @@
       });
       document.getElementById('pcdmResetMatrix').addEventListener('click',function () {
         matrix = new Map(DEFAULT_MATRIX);
+        if (window.DWSWorkflow) window.DWSWorkflow.invalidate('pcd');
         try { localStorage.removeItem(MATRIX_KEY); } catch (e) {}
         setText('pcdmMatrixName','Fidelização oficial · ' + matrix.size + ' placas válidas');
         setText('pcdmMatrixState','Fidelização oficial restaurada · ' + matrix.size + ' placas válidas.');
@@ -878,6 +882,18 @@
       if (init() || attempts >= 60) clearInterval(timer);
     },100);
   }
+  window.addEventListener('dws:daily-workflow-day-changed', function () {
+    matrix = new Map(DEFAULT_MATRIX);
+    try { localStorage.removeItem(MATRIX_KEY); } catch (e) {}
+    result = null;
+    window.__DWS_PCD_RESULT__ = null;
+    setText('pcdmMatrixName','FIDELIZAÇÃO oficial · ' + matrix.size + ' placas válidas');
+    setText('pcdmMatrixState','FIDELIZAÇÃO oficial restaurada · ' + matrix.size + ' placas válidas.');
+    setText('pcdmRoutes','—'); setText('pcdmMaps','—'); setText('pcdmPending','—');
+    setExportEnabled(false);
+    setPreviewEmpty('Virou o dia. Carregue os relatórios PCD e MAPA da nova operação.');
+  });
+
   if (!window.__PCDM_TITLE_OBSERVER__ && typeof MutationObserver === 'function' && document.body) {
     window.__PCDM_TITLE_OBSERVER__ = new MutationObserver(function () {
       if (document.body.classList.contains('pcdm-page-active')) hideGenericTitle();

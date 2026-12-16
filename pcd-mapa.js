@@ -109,6 +109,15 @@
     }
     return -1;
   }
+  function timeOfDay(value) {
+    const s = clean(value);
+    if (!s) return '';
+    const m = s.match(/(?:^|[ T])([01]?\\d|2[0-3]):([0-5]\\d)(?::[0-5]\\d)?(?:\\.\\d+)?(?:\\s*(?:Z|[+-]\\d{2}:?\\d{2}))?$/i);
+    if (m) return m[1].padStart(2,'0') + ':' + m[2];
+    const direct = s.match(/^([01]?\\d|2[0-3]):([0-5]\\d)$/);
+    return direct ? direct[1].padStart(2,'0') + ':' + direct[2] : '';
+  }
+
   function parseRoutes(csvText) {
     const rows = parseCSV(csvText);
     if (rows.length < 2) throw new Error('O CSV não contém rotas para processar.');
@@ -119,7 +128,8 @@
       routeName:findCol(headers,['Nome','Nome Rota','Rota']),
       vehicleType:findCol(headers,['Tipo Veículo','Tipo Veiculo','Veículo']),
       driver:findCol(headers,['Motorista','Nome Motorista']),
-      duration:findCol(headers,['Tempo em Rota (HH:MM:SS)','Tempo em Rota','Prev. Cheg']),
+      duration:findCol(headers,['Tempo em Rota (HH:MM:SS)','Tempo em Rota']),
+      arrival:findCol(headers,['Fim da Rota','Previsão de Chegada','Previsão Chegada','Prev. Cheg','Hora Fim']),
       km:findCol(headers,['Distância (km)','Distancia (km)','KM']),
       volume:findCol(headers,['Capacidade Utilizada','Volume','Volume Utilizado']),
       deliveries:findCol(headers,['Quantidade Entregas','Quant. Par','Quantidade de Entregas']),
@@ -143,6 +153,7 @@
         vehicleType:c.vehicleType >= 0 ? clean(r[c.vehicleType]) : '',
         driver:c.driver >= 0 ? clean(r[c.driver]) : '',
         duration:c.duration >= 0 ? clean(r[c.duration]) : '',
+        arrival:c.arrival >= 0 ? timeOfDay(r[c.arrival]) : '',
         km:c.km >= 0 ? numberBR(r[c.km]) : 0,
         volume:c.volume >= 0 ? numberBR(r[c.volume]) : 0,
         deliveries:c.deliveries >= 0 ? numberBR(r[c.deliveries]) : 0,
@@ -725,7 +736,8 @@
         driver: clean(r.driver),
         volume: Number(r.volume) > 0 ? Number(r.volume) : null,
         km: Number(r.km) > 0 ? Number(r.km) : null,
-        arrival: clean(r.duration),
+        arrival: clean(r.arrival),
+        duration: clean(r.duration),
         deliveryCount: maps > 0 ? maps : (deliveries > 0 ? deliveries : null),
         mapCount: maps,
         matinal: null

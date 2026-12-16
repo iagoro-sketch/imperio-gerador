@@ -504,9 +504,9 @@
   if (initialDayChanged) {
     window.dispatchEvent(new CustomEvent('dws:daily-workflow-day-changed', { detail: { day: currentDay, initial: true } }));
     const openPcd = () => {
-      if (typeof window.go === 'function') { try { window.go('pcd-mapa'); return true; } catch (_) {} }
       const button = document.querySelector('.nav button[data-view="pcd-mapa"]');
       if (button) { button.click(); return true; }
+      if (typeof window.go === 'function') { try { window.go('pcd-mapa'); return true; } catch (_) {} }
       return false;
     };
     if (!openPcd()) {

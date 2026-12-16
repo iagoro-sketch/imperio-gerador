@@ -117,7 +117,10 @@
     const p = plate(row.plate || field(row, ['Placa','Veículo']).value);
     const v = clean(row.vehicle || field(row, ['NºOrdem','Número Ordem','Frota','Veículo']).value).replace(/\D/g,'');
     if (p && byPlate.has(p)) return byPlate.get(p);
-    if (!p && v && byFleet.has(v)) return byFleet.get(v);
+    if (v && byFleet.has(v)) {
+      const match = byFleet.get(v);
+      if (!p || plate(match.plate) === p) return match;
+    }
     return null;
   }
   function describeScore(value, suffix='') {
@@ -136,7 +139,6 @@
       const arrival = x.arrival || sourceEta.value || '';
       const mix = x.mixPct != null ? {value:x.mixPct,name:'% Mix'} : field(x, ['% Mix','Mix %','Mix Histórico','Mix Historico','Mix']);
       const commercial = x.commercialPriority != null ? {value:x.commercialPriority,name:'Prioridade Comercial'} : field(x, ['Prioridade Comercial','Prioridade de Vendas','Prioridade Vendas','Comercial']);
-      const routeCritical = x.routeCriticality != null ? {value:x.routeCriticality,name:'Criticidade ANS'} : field(x, ['Score de Criticidade','Criticidade ANS','Classificação de Criticidade','Classe de Rota','Rota Crítica']);
       const matinal = Number(x.matinal || 0);
       const critical = criticalRecord({vehicle:fleet,plate:plateValue});
       const metrics = {
@@ -145,7 +147,6 @@
         occupancy: scoreOccupancy(volume),
         mix: scoreMix(mix.value, mix.name),
         commercial: scoreCommercial(commercial.value),
-        routeCriticality: scoreRouteCriticality(routeCritical.value),
         matinal: matinal === 1 ? 5 : matinal === 2 ? 3 : matinal === 3 ? 0 : null
       };
       let weightUsed = 0, weighted = 0;
@@ -156,11 +157,10 @@
         weighted += weight * (metric / 5);
       }
       const score = weightUsed ? Math.round(weighted / weightUsed * 100) : 0;
-      const tier = critical ? 1 : metrics.routeCriticality != null && metrics.routeCriticality >= 4 ? 2 : 3;
+      const tier = critical ? 1 : 3;
       const priority = (tier === 1 ? 1000 : tier === 2 ? 500 : 0) + score;
       const reasons = [];
       if (critical) reasons.push('Rota crítica oficial');
-      if (metrics.routeCriticality != null && metrics.routeCriticality >= 4) reasons.push('Criticidade de rota alta');
       if (metrics.distance != null && metrics.distance >= 4) reasons.push('Distância elevada');
       if (metrics.eta != null && metrics.eta >= 4) reasons.push('Chegada prevista tardia');
       if (metrics.occupancy != null && metrics.occupancy >= 4) reasons.push('Ocupação alta');
@@ -194,7 +194,6 @@
           'Ocupação ' + describeScore(metrics.occupancy, '/5'),
           'Mix ' + describeScore(metrics.mix, '/5'),
           'Comercial ' + describeScore(metrics.commercial, '/5'),
-          'Criticidade ' + describeScore(metrics.routeCriticality, '/5'),
           'Matinal ' + (metrics.matinal == null ? 'N/D' : describeScore(metrics.matinal, '/5'))
         ].join(' · '),
         _priorityEngine: 1
@@ -230,7 +229,6 @@
         ...x,
         mixPct: field(r, ['% Mix','Mix %','Mix Histórico','Mix Historico','Mix']).value,
         commercialPriority: field(r, ['Prioridade Comercial','Prioridade de Vendas','Prioridade Vendas','Comercial']).value,
-        routeCriticality: field(r, ['Score de Criticidade','Criticidade ANS','Classificação de Criticidade','Classe de Rota','Rota Crítica']).value
       };
     });
     return decorate(enriched);

@@ -11,7 +11,7 @@
   const CRITICAL = [{"fleet":241,"plate":"LSV7666","driver":"IVANILDO","driverCode":892,"helper1":"EVANDRO","helper1Code":1895,"helper2":"GUSTAVO","helper2Code":2082,"route":"MERCADOS / PONTA"},{"fleet":216,"plate":"LTN6082","driver":"GOMES","driverCode":2036,"helper1":"KAIO","helper1Code":2085,"helper2":"FABIO","helper2Code":2094,"route":"MERCADOS / VILA SAO LUIZ / METROPOLE"},{"fleet":239,"plate":"KRS5436","driver":"MAURIR","driverCode":1853,"helper1":"DA ROCHA","helper1Code":1995,"helper2":"LIMA","helper2Code":2000,"route":"PARADA ANGELICA"},{"fleet":242,"plate":"KRT6127","driver":"BUARQUE","driverCode":2108,"helper1":"KAUA","helper1Code":2096,"helper2":"CARDOSO","helper2Code":2081,"route":"NILO PECANHA / CENTRO"},{"fleet":251,"plate":"LRG4206","driver":"LEANDRO","driverCode":1832,"helper1":"FLAVIO PATRICK","helper1Code":1982,"helper2":"SILVA","helper2Code":2014,"route":"SARACURUNA"},{"fleet":260,"plate":"LTG9844","driver":"PAULO SERGIO","driverCode":2039,"helper1":"SILVEIRA","helper1Code":2074,"helper2":"CRISTIANBERGUE","helper2Code":869,"route":"FIGUEIRA / PILAR / PARQUE ELDORADO"},{"fleet":280,"plate":"LUT7F48","driver":"VIANA","driverCode":2040,"helper1":"VALDINEI","helper1Code":305,"helper2":"RICHARDSON","helper2Code":1978,"route":"XEREM / VILA CANAA / SANTO ANTONIO"},{"fleet":286,"plate":"RJB3I51","driver":"PAULISTA","driverCode":2063,"helper1":"QUEIROZ","helper1Code":2080,"helper2":"FELICIANO","helper2Code":1830,"route":"25 DE AGOSTO / VILA OPERARIA"},{"fleet":288,"plate":"RIU3I39","driver":"ITAMAR","driverCode":2057,"helper1":"DANIEL","helper1Code":2087,"helper2":"PATRICK","helper2Code":1804,"route":"MERCADOS"},{"fleet":300,"plate":"RKC9H60","driver":"BASTOS","driverCode":99,"helper1":"LUCAS","helper1Code":2061,"helper2":"ALEX","helper2Code":1880,"route":"MERCADOS"},{"fleet":307,"plate":"SRI1H67","driver":"RAFAEL","driverCode":1913,"helper1":"HUGO","helper1Code":1985,"helper2":"ADSON","helper2Code":2097,"route":"MERCADOS / FIGUEIRA / SANTA CRUZ / XEREM"},{"fleet":214,"plate":"LTN6079","driver":"ANDRE","driverCode":872,"helper1":"DUARTE","helper1Code":2088,"helper2":"RICHARD","helper2Code":2100,"route":"JARDIM GRAMACHO / SARAPUI / LEOPOLDINA / LAUREANO / CHOPIN"},{"fleet":221,"plate":"LSC8378","driver":"ANDRADE","driverCode":2024,"helper1":"LUA","helper1Code":1992,"helper2":"FARIAS","helper2Code":1963,"route":"CHOPP"},{"fleet":237,"plate":"KRS5434","driver":"GABRIEL","driverCode":2059,"helper1":"ELDER","helper1Code":2095,"helper2":"NATHAN","helper2Code":1857,"route":"VILA SAO LUIZ / CAROLINA / COPACABANA / ITATIAIA / RONDON"}];
   const byPlate = new Map(CRITICAL.map(x => [plate(x.plate), x]));
   const byFleet = new Map(CRITICAL.map(x => [String(x.fleet), x]));
-  const weights = { distance: 20, eta: 15, occupancy: 20, mix: 15, commercial: 15, routeCriticality: 10, matinal: 5 };
+  const weights = { distance: 25, eta: 20, occupancy: 20, mix: 15, commercial: 15, matinal: 5 };
 
   const norm = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9%]+/g, ' ').trim();
   const clean = v => String(v == null ? '' : v).trim();
@@ -136,7 +136,7 @@
       const arrival = x.arrival || sourceEta.value || '';
       const mix = x.mixPct != null ? {value:x.mixPct,name:'% Mix'} : field(x, ['% Mix','Mix %','Mix Histórico','Mix Historico','Mix']);
       const commercial = x.commercialPriority != null ? {value:x.commercialPriority,name:'Prioridade Comercial'} : field(x, ['Prioridade Comercial','Prioridade de Vendas','Prioridade Vendas','Comercial']);
-      const routeCritical = x.routeCriticality != null ? {value:x.routeCriticality,name:'Priorização Rota Crítica'} : field(x, ['Priorização Rota Crítica','Prioridade Rota Crítica','Criticidade da Rota','Criticidade']);
+      const routeCritical = x.routeCriticality != null ? {value:x.routeCriticality,name:'Criticidade ANS'} : field(x, ['Score de Criticidade','Criticidade ANS','Classificação de Criticidade','Classe de Rota','Rota Crítica']);
       const matinal = Number(x.matinal || 0);
       const critical = criticalRecord({vehicle:fleet,plate:plateValue});
       const metrics = {
@@ -230,7 +230,7 @@
         ...x,
         mixPct: field(r, ['% Mix','Mix %','Mix Histórico','Mix Historico','Mix']).value,
         commercialPriority: field(r, ['Prioridade Comercial','Prioridade de Vendas','Prioridade Vendas','Comercial']).value,
-        routeCriticality: field(r, ['Priorização Rota Crítica','Prioridade Rota Crítica','Criticidade da Rota','Criticidade']).value
+        routeCriticality: field(r, ['Score de Criticidade','Criticidade ANS','Classificação de Criticidade','Classe de Rota','Rota Crítica']).value
       };
     });
     return decorate(enriched);

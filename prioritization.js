@@ -394,6 +394,8 @@
       '<span class="priority-class normal">NORMAL</span> Demais rotas, ordenadas pelo score balanceado.</div>'+
       '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP: aguardando carregamento da matriz.</div>'+
       '<div class="alert show warn" style="margin-top:10px">Mix calculado pela variedade de SKUs distintos por placa nos últimos 90 dias. Prioridade comercial permanece N/D sem uma fonte comercial explícita.</div>';
+    const savedMixStatus = window.__DWS_PRIORITY_MIX_STATUS__;
+    if (savedMixStatus) setMixStatus(savedMixStatus.message, savedMixStatus.tone);
   };
 
   const style = document.createElement('style');

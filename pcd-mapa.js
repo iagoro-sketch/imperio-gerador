@@ -733,6 +733,11 @@
       '#pcd-mapa .pcdm-filecopy small{font-size:9px;color:#91a9bd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '#pcd-mapa .pcdm-matrixline{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#92aabe;font-size:10px;margin:-2px 0 11px;flex-wrap:wrap}',
       '#pcd-mapa .pcdm-link{border:0;background:none;color:#8fc9ea;font-size:10px;font-weight:700;padding:2px 0;cursor:pointer}',
+      '#pcd-mapa .pcdm-scale-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:-2px 1px 14px;padding:10px 12px;border:1px solid #29465f;border-radius:10px;background:rgba(10,29,45,.68)}',
+      '#pcd-mapa .pcdm-scale-field{display:flex;flex-direction:column;gap:5px;color:#9db2c6;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}',
+      '#pcd-mapa .pcdm-scale-field input{min-height:34px;box-sizing:border-box;min-width:145px;border:1px solid #31516b;border-radius:8px;background:#091c2d;color:#eaf3fc;padding:7px 9px;font:11px Segoe UI,Arial,sans-serif;color-scheme:dark}',
+      '#pcd-mapa .pcdm-scale-state{flex:1 1 220px;min-width:180px;color:#9db8ca;font-size:10px;line-height:1.45;padding:4px 0}',
+
       '#pcd-mapa .pcdm-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}',
       '#pcd-mapa .pcdm-card{height:66px!important;min-height:66px!important;max-height:66px!important;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(145deg,#10263a,#0b1d2d);border:1px solid #24445e;border-radius:11px;padding:9px 13px!important;overflow:hidden}',
       '#pcd-mapa .pcdm-label{font-size:9px;line-height:1.2;color:#91a9bd;text-transform:uppercase;font-weight:800;letter-spacing:.055em}',
@@ -824,8 +829,15 @@
           '<label class="pcdm-upload"><input id="pcdmCsv" type="file" accept=".csv,.txt"><span class="pcdm-fileicon">CSV</span><span class="pcdm-filecopy"><strong>Relatório do roteirizador</strong><small id="pcdmCsvName">Selecione o CSV com a coluna Número Rota</small></span></label>' +
           '<label class="pcdm-upload"><input id="pcdmPdf" type="file" accept=".pdf"><span class="pcdm-fileicon">PDF</span><span class="pcdm-filecopy"><strong>Relatório PCD / MAPA</strong><small id="pcdmPdfName">Selecione o PDF PW02055R</small></span></label>' +
           '<label class="pcdm-upload"><input id="pcdmMatrix" type="file" accept=".csv,.txt,.xlsx,.xls"><span class="pcdm-fileicon">↔</span><span class="pcdm-filecopy"><strong>Fidelização · frota e placas</strong><small id="pcdmMatrixName">Fidelização oficial · ' + matrix.size + ' placas válidas</small></span></label>' +
+          '<label class="pcdm-upload"><input class="pcdm-scale-file" type="file" accept=".xlsx"><span class="pcdm-fileicon">XLSX</span><span class="pcdm-filecopy"><strong>Escala oficial de matinais</strong><small id="pcdmScaleName">Selecione a escala mensal protegida</small></span></label>' +
         '</div>' +
         '<div class="pcdm-matrixline"><span id="pcdmMatrixState">Fidelização oficial · placa fora da lista não recebe frota.</span><button class="pcdm-link" type="button" id="pcdmResetMatrix">Restaurar FIDELIZAÇÃO oficial</button></div>' +
+        '<div class="pcdm-scale-controls">' +
+          '<label class="pcdm-scale-field">Mês de referência<input id="pcdmScaleMonth" type="month"></label>' +
+          '<label class="pcdm-scale-field">Senha da planilha<input id="pcdmScalePassword" type="password" autocomplete="new-password" placeholder="Senha do arquivo"></label>' +
+          '<button class="pcdm-btn" type="button" id="pcdmImportScale">Importar escala</button>' +
+          '<span class="pcdm-scale-state" id="pcdmScaleState">A escala oficial mensal ainda não foi carregada.</span>' +
+        '</div>' +
         '<div class="pcdm-status" id="pcdmStatus"></div>' +
         '<div class="pcdm-cards">' +
           '<div class="pcdm-card"><div class="pcdm-label">Rotas na sequência</div><div class="pcdm-value" id="pcdmRoutes">—</div></div>' +
@@ -1238,6 +1250,26 @@
         catch (err) { setStatus(err.message || String(err),'error'); }
         e.target.value = '';
       });
+      const scaleFileInput = document.querySelector('#pcd-mapa .pcdm-scale-file');
+      if (scaleFileInput) scaleFileInput.addEventListener('change',function () {
+        const file = scaleFileInput.files && scaleFileInput.files[0];
+        setText('pcdmScaleName',file ? file.name : 'Selecione a escala mensal protegida');
+      });
+      const monthInput = document.getElementById('pcdmScaleMonth');
+      if (monthInput && !monthInput.value) monthInput.value = monthFromDate(new Date().toISOString().slice(0,10));
+      document.getElementById('pcdmImportScale').addEventListener('click',function () {
+        const button = document.getElementById('pcdmImportScale');
+        button.disabled = true;
+        button.textContent = 'Importando...';
+        importOfficialMatinalScale().catch(function (error) {
+          setStatus(error.message || String(error),'error');
+        }).finally(function () {
+          button.disabled = false;
+          button.textContent = 'Importar escala';
+        });
+      });
+      loadMatinalScale(monthInput && monthInput.value ? monthInput.value : monthFromDate(new Date().toISOString().slice(0,10)), false)
+        .catch(function (error) { setText('pcdmScaleState','Escala mensal indisponível: ' + (error.message || String(error))); });
       document.getElementById('pcdmResetMatrix').addEventListener('click',function () {
         matrix = new Map(DEFAULT_MATRIX);
         try { localStorage.removeItem(MATRIX_KEY); } catch (e) {}

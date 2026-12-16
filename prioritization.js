@@ -42,7 +42,8 @@
       return null;
     }
     const s = clean(value);
-    const m = s.match(/^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?$/);
+    // Accept both HH:MM and route-end timestamps such as 16/12/2026 14:35.
+    const m = s.match(/(?:^|[ T])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?:[.,]\d+)?(?:\s*(?:Z|[+-]\d{2}:?\d{2}))?$/i);
     return m ? Number(m[1]) * 60 + Number(m[2]) : null;
   }
   function scoreDistance(km) {

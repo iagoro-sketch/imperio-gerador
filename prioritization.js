@@ -47,11 +47,11 @@
   }
   function scoreDistance(km) {
     if (!(km > 0)) return null;
-    if (km <= 10) return 1;
-    if (km <= 20) return 2;
-    if (km <= 30) return 3;
-    if (km <= 40) return 4;
-    return 5;
+    if (km >= 60) return 5;
+    if (km >= 40) return 4;
+    if (km >= 30) return 3;
+    if (km >= 20) return 2;
+    return 1;
   }
   function scoreEta(value) {
     const mins = timeMinutes(value);
@@ -114,9 +114,12 @@
     return null;
   }
   function criticalRecord(row) {
-    const p = plate(row.plate || field(row, ['Placa','Veículo']).value);
-    const v = clean(row.vehicle || field(row, ['NºOrdem','Número Ordem','Frota','Veículo']).value).replace(/\D/g,'');
-    if (p && byPlate.has(p)) return byPlate.get(p);
+    const p = plate(row.plate || field(row, ['Placa','Placas','Veículo']).value);
+    const v = clean(row.vehicle || field(row, ['NºOrdem','Número Ordem','Frota']).value).replace(/\D/g,'');
+    if (p && byPlate.has(p)) {
+      const match = byPlate.get(p);
+      if (!v || String(match.fleet) === v) return match;
+    }
     if (v && byFleet.has(v)) {
       const match = byFleet.get(v);
       if (!p || plate(match.plate) === p) return match;
@@ -177,6 +180,7 @@
         km,
         arrival,
         mixPct: mix.value == null ? null : num(mix.value),
+        mixSkuCount: Number.isFinite(Number(x.mixSkuCount)) ? Number(x.mixSkuCount) : null,
         commercialPriority: commercial.value == null ? null : commercial.value,
         metrics,
         critical: !!critical,
@@ -192,7 +196,7 @@
           'KM ' + describeScore(metrics.distance, '/5'),
           'ETA ' + describeScore(metrics.eta, '/5'),
           'Ocupação ' + describeScore(metrics.occupancy, '/5'),
-          'Mix ' + describeScore(metrics.mix, '/5'),
+          'Mix ' + describeScore(metrics.mix, '/5') + (Number.isFinite(Number(x.mixSkuCount)) ? ' (' + Number(x.mixSkuCount) + ' SKUs/90d)' : ''),
           'Comercial ' + describeScore(metrics.commercial, '/5'),
           'Matinal ' + (metrics.matinal == null ? 'N/D' : describeScore(metrics.matinal, '/5'))
         ].join(' · '),
@@ -222,8 +226,8 @@
     const base = originalCompute.call(this, rows, externalMatMap);
     const enriched = base.map(x => {
       const r = (rows || []).find(y =>
-        plate(field(y,['Veículo','Placa']).value) === plate(x.plate) ||
-        clean(field(y,['NºOrdem','Número Ordem']).value).replace(/\D/g,'') === clean(x.vehicle)
+        plate(field(y,['Veículo','Placa','Placas']).value) === plate(x.plate) ||
+        clean(field(y,['NºOrdem','Número Ordem','Frota']).value).replace(/\D/g,'') === clean(x.vehicle)
       ) || {};
       return {
         ...x,
@@ -241,12 +245,88 @@
     };
   }
 
+  let mixRequestSequence = 0;
+  let mixPeriodLabel = 'últimos 90 dias';
+
+  function localISODate(date) {
+    return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
+  }
+
+  function setMixStatus(message, tone='warn') {
+    window.__DWS_PRIORITY_MIX_STATUS__ = {message, tone};
+    const el = document.getElementById('priorityMixStatus');
+    if (el) {
+      el.textContent = message;
+      el.className = 'priority-mix-status ' + tone;
+    }
+  }
+
+  async function loadHistoricalMix(baseRows, source, recalcable) {
+    const requestId = ++mixRequestSequence;
+    const today = new Date();
+    const fromDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    fromDate.setDate(fromDate.getDate() - 89);
+    const from = localISODate(fromDate);
+    const to = localISODate(today);
+    mixPeriodLabel = from + ' a ' + to;
+    setMixStatus('Consultando mix SKU OCP (' + mixPeriodLabel + ')…', 'loading');
+
+    try {
+      const response = await fetch('/api/priority-mix', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({from, to})
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.error || 'Não foi possível consultar o mix histórico.');
+      }
+      if (requestId !== mixRequestSequence) return;
+
+      const mixByPlate = new Map((payload.routes || []).map(item => [
+        plate(item.plate),
+        {
+          mixPct: Number(item.mix_percent),
+          mixSkuCount: Number(item.product_count) || 0
+        }
+      ]));
+      const enriched = (baseRows || []).map(row => {
+        const p = plate(row.plate || field(row, ['Placa','Placas','Veículo']).value);
+        const info = mixByPlate.get(p);
+        return {
+          ...row,
+          mixPct: info && Number.isFinite(info.mixPct) ? info.mixPct : null,
+          mixSkuCount: info ? info.mixSkuCount : null,
+          mixSource: info ? 'OCP' : null
+        };
+      });
+
+      window.__DWS_PRIORITY_BASE_ROWS__ = enriched.map(x => ({...x}));
+      const balanced = decorate(enriched);
+      window.__DWS_PRIORITY_ITEMS__ = balanced;
+      window.__DWS_PRIORITY_SOURCE__ = (source || 'Matriz / PCD') + ' + Mix OCP 90d';
+      setMixStatus(
+        'Mix atualizado pelo OCP: ' + mixByPlate.size + ' placas com histórico. Critério: SKUs distintos / 90 dias.',
+        'ok'
+      );
+      originalFinalize.call(this, balanced, window.__DWS_PRIORITY_SOURCE__, recalcable);
+    } catch (error) {
+      if (requestId !== mixRequestSequence) return;
+      console.warn('Mix histórico não disponível para a priorização:', error);
+      setMixStatus('Mix OCP indisponível nesta atualização; demais critérios continuam calculados. ' + (error.message || ''), 'warn');
+      renderPriority();
+    }
+  }
+
   window.finalizePriority = function(rows, source, recalcable) {
-    const balanced = decorate(rows);
-    window.__DWS_PRIORITY_BASE_ROWS__ = (rows || []).map(x => ({...x}));
+    const rawRows = (rows || []).map(x => ({...x, mixPct:null, mixSkuCount:null}));
+    const balanced = decorate(rawRows);
+    window.__DWS_PRIORITY_BASE_ROWS__ = rawRows.map(x => ({...x}));
     window.__DWS_PRIORITY_ITEMS__ = balanced;
     window.__DWS_PRIORITY_SOURCE__ = source || 'Matriz / PCD + rotas críticas';
-    originalFinalize.call(this, balanced, source || 'Matriz / PCD + rotas críticas', recalcable);
+    originalFinalize.call(this, balanced, window.__DWS_PRIORITY_SOURCE__, recalcable);
+    loadHistoricalMix(rawRows, source, recalcable);
   };
 
   window.recalcPriorityNow = function(showMsg) {
@@ -289,6 +369,7 @@
           '<span class="priority-class normal">NORMAL</span>';
         const eta = clean(x.arrival) || '-';
         const mix = x.metrics.mix == null ? 'N/D' : String(x.metrics.mix) + '/5';
+        const mixProducts = Number.isFinite(Number(x.mixSkuCount)) ? ' · ' + Number(x.mixSkuCount) + ' SKUs/90d' : '';
         const commercial = x.metrics.commercial == null ? 'N/D' : String(x.metrics.commercial) + '/5';
         const explanation = escapeHtml(x.reason);
         const details = escapeHtml(x.scoreDetails);
@@ -300,7 +381,7 @@
           '<td class="num">'+(x.km == null ? '-' : x.km.toLocaleString('pt-BR',{maximumFractionDigits:1}))+'</td>'+
           '<td>'+escapeHtml(eta)+'</td><td>'+escapeHtml(Number(x.matinal)===1?'1º':Number(x.matinal)===2?'2º':Number(x.matinal)===3?'Demais':'N/D')+'</td>'+
           '<td class="num"><b>'+x.score+'/100</b><small class="priority-coverage">'+x.coveragePct+'% dados</small></td>'+
-          '<td><b>'+explanation+'</b><small class="priority-details">Mix '+mix+' · Comercial '+commercial+' · '+details+'</small></td></tr>';
+          '<td><b>'+explanation+'</b><small class="priority-details">Mix '+mix+mixProducts+' · Comercial '+commercial+' · '+details+'</small></td></tr>';
       }).join('') : '<tr><td colspan="11" class="empty">Carregue a Matriz / PCD.</td></tr>';
     }
     const panels = document.querySelectorAll('#priority .twocol > .card.pad');
@@ -311,7 +392,8 @@
       '3. Critérios sem fonte aparecem como <b>N/D</b> e não recebem pontos artificiais; o percentual de dados mostra a cobertura do score.</p>'+
       '<div class="priority-legend"><span class="priority-class critical">CRÍTICA</span> Cadastro oficial de rotas críticas '+
       '<span class="priority-class normal">NORMAL</span> Demais rotas, ordenadas pelo score balanceado.</div>'+
-      '<div class="alert show warn" style="margin-top:10px">Mix histórico e prioridade comercial só pontuam quando a planilha de entrada trouxer esses campos. O motor não presume valores.</div>';
+      '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP: aguardando carregamento da matriz.</div>'+
+      '<div class="alert show warn" style="margin-top:10px">Mix calculado pela variedade de SKUs distintos por placa nos últimos 90 dias. Prioridade comercial permanece N/D sem uma fonte comercial explícita.</div>';
   };
 
   const style = document.createElement('style');
@@ -324,6 +406,10 @@
     '#priority .priority-class.critical{background:rgba(215,70,70,.2);color:#ff9d9d;border:1px solid rgba(255,125,125,.35)}',
     '#priority .priority-class.normal{background:rgba(84,130,175,.14);color:#acc7e3;border:1px solid rgba(132,167,202,.24)}',
     '#priority .priority-coverage,#priority .priority-details{display:block;font-size:9px;color:#94abc2;line-height:1.45;margin-top:3px;max-width:380px;white-space:normal}',
+    '#priority .priority-mix-status{font-size:10px;line-height:1.5;margin-top:10px;padding:8px 10px;border-radius:7px;background:rgba(110,140,170,.10);color:#a9bfd5}',
+    '#priority .priority-mix-status.ok{background:rgba(46,160,120,.12);color:#8fe0c0}',
+    '#priority .priority-mix-status.warn{background:rgba(190,145,60,.12);color:#e3c68b}',
+    '#priority .priority-mix-status.loading{background:rgba(90,130,190,.12);color:#a8c8ec}',
     '#priority .priority-legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:10px;color:#9bb1c8}'
   ].join('');
   document.head.appendChild(style);

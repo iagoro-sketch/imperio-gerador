@@ -109,7 +109,13 @@
       delete input.dataset.dwfRestored;
     });
     window.dispatchEvent(new CustomEvent('dws:daily-workflow-day-changed', { detail: { day: currentDay } }));
+    try {
+      const ui = JSON.parse(localStorage.getItem('dws_ui_state_v1') || '{}') || {};
+      ui.view = 'pcd-mapa'; ui.scrollY = 0;
+      localStorage.setItem('dws_ui_state_v1', JSON.stringify(ui));
+    } catch (_) {}
     notify('Virou o dia. Os arquivos operacionais e as etapas anteriores foram apagados. Comece novamente pelo PCD.', 'warn');
+    setTimeout(() => { try { window.location.reload(); } catch (_) {} }, 350);
     renderFlow();
     return true;
   }

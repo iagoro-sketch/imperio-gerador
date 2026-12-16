@@ -59,6 +59,75 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname === '/api/priority-mix') {
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Método não permitido' }), {
+          status: 405,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      const origin = request.headers.get('Origin');
+      const fetchSite = request.headers.get('Sec-Fetch-Site');
+      if (origin !== url.origin || (fetchSite && fetchSite !== 'same-origin')) {
+        return new Response(JSON.stringify({ error: 'Origem não autorizada' }), {
+          status: 403,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      const secret = env.ROTEIRIZADOR_PRIORITY_TOKEN;
+      if (!secret) {
+        return new Response(JSON.stringify({ error: 'Integração de mix indisponível' }), {
+          status: 503,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      let payload;
+      try { payload = await request.json(); }
+      catch {
+        return new Response(JSON.stringify({ error: 'JSON inválido' }), {
+          status: 400,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      try {
+        const upstream = await fetch('https://wzawtpadchtnvtclyghm.supabase.co/functions/v1/priority-api', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-roteirizador-token': secret
+          },
+          body: JSON.stringify({ from: payload.from, to: payload.to })
+        });
+        const data = await upstream.json().catch(() => ({}));
+        if (!upstream.ok || !data.ok) {
+          return new Response(JSON.stringify({ error: data.error || 'Falha ao consultar mix histórico' }), {
+            status: upstream.status || 502,
+            headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+          });
+        }
+        const routes = (data.routes || []).map(item => ({
+          plate: String(item.plate || ''),
+          mix_percent: Number(item.mix_percent) || 0,
+          product_count: Number(item.product_count) || 0
+        }));
+        return new Response(JSON.stringify({
+          ok: true,
+          period: data.period,
+          basis: data.basis,
+          count: routes.length,
+          routes
+        }), {
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      } catch (error) {
+        console.error('priority mix proxy', error);
+        return new Response(JSON.stringify({ error: 'Não foi possível consultar o mix histórico' }), {
+          status: 502,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+    }
+
     if (url.pathname === '/api/kpi' || url.pathname === '/api/kpi/') {
       const id = env.KPI_STORE.idFromName('imperio-kpi-global');
       return env.KPI_STORE.get(id).fetch(request);

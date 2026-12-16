@@ -453,7 +453,7 @@
         byPlate.set(plateValue, assignment);
       }
     });
-    if (!matchedSheets) throw new Error('Não encontrei as abas de veículos TOP SUL, PADRÃO NORTE e SUPER LESTE na escala.');
+    if (matchedSheets !== targets.length) throw new Error('A escala precisa conter as três abas oficiais de veículos: TOP SUL, PADRÃO NORTE e SUPER LESTE, cada uma com cabeçalho Nª, FROTA e PLACA.');
     if (!byPlate.size) throw new Error('As abas da escala não contêm veículos ativos com frota e placa.');
     return Array.from(byPlate.values()).sort(function (a,b) { return a.matinal - b.matinal || Number(a.vehicle) - Number(b.vehicle); });
   }

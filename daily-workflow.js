@@ -456,14 +456,18 @@
   document.addEventListener('click', () => setTimeout(renderFlow, 0), true);
   window.addEventListener('dws:pcd-ready', event => {
     const detail = event.detail || {};
-    if (Number(detail.pending || 0) > 0 || Number(detail.warningCount || 0) > 0) {
-      notify('PCD processado, mas há pendências de vínculo. Corrija os avisos antes de liberar a Segmentação.', 'warn');
+    if (Number(detail.pending || 0) > 0) {
+      notify('PCD processado com ' + Number(detail.pending) + ' rota(s) sem vínculo de frota ou mapa. Corrija essas pendências antes de liberar a Segmentação.', 'warn');
       return;
     }
     const s = state();
     s.pcd = true;
     writeState(s);
-    notify('PCD/MAPA processado e validado. A etapa Segmentação está liberada.', 'success');
+    if (Number(detail.warningCount || 0) > 0) {
+      notify('PCD processado sem pendências de vínculo. Há alertas para revisão, mas a Segmentação está liberada.', 'success');
+    } else {
+      notify('PCD/MAPA processado. A etapa Segmentação está liberada.', 'success');
+    }
   });
   window.addEventListener('dws:pcd-invalidated', () => invalidate('pcd'));
   window.addEventListener('storage', event => {

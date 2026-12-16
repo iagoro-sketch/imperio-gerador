@@ -441,10 +441,17 @@
     if (!rows.length) { alert('Carregue a Matriz / PCD antes de imprimir.'); return; }
     const printWindow = window.open('', '_blank');
     if (!printWindow) { alert('Permita pop-ups para imprimir a priorização.'); return; }
-    const headers = Object.keys(rows[0]);
+    const headers = ['Ordem','Classe','Frota','Placa','Rota','Entregas / Mapas','SKUs distintos do dia','Volume PCD','KM','Previsão de chegada','Pontuação final','Motivo'];
     const esc = value => escapeHtml(value == null ? '' : value);
+    const printRows = rows.map(row => ({
+      'Ordem':row['Ordem'],'Classe':row['Classe'],'Frota':row['Frota'],'Placa':row['Placa'],
+      'Rota':row['Rota'],'Entregas / Mapas':row['Entregas / Mapas'],
+      'SKUs distintos do dia':row['SKUs distintos do dia'],'Volume PCD':row['Volume PCD'],
+      'KM':row['KM'],'Previsão de chegada':row['Previsão de chegada'],
+      'Pontuação final':row['Pontuação final'],'Motivo':row['Motivo']
+    }));
     const table = '<table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
-      rows.map(row => '<tr>' + headers.map(h => '<td>' + esc(row[h]) + '</td>').join('') + '</tr>').join('') +
+      printRows.map(row => headers.map(h => '<td>' + esc(row[h]) + '</td>').join('')).map(cells => '<tr>' + cells + '</tr>').join('') +
       '</tbody></table>';
     const today = localISODate(new Date());
     printWindow.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Prioridades ' + today + '</title>' +

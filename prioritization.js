@@ -47,11 +47,11 @@
   }
   function scoreDistance(km) {
     if (!(km > 0)) return null;
-    if (km >= 60) return 5;
-    if (km >= 40) return 4;
-    if (km >= 30) return 3;
-    if (km >= 20) return 2;
-    return 1;
+    if (km <= 10) return 1;
+    if (km <= 20) return 2;
+    if (km <= 30) return 3;
+    if (km <= 40) return 4;
+    return 5;
   }
   function scoreEta(value) {
     const mins = timeMinutes(value);
@@ -158,7 +158,7 @@
       }
       const score = weightUsed ? Math.round(weighted / weightUsed * 100) : 0;
       const tier = critical ? 1 : 3;
-      const priority = (tier === 1 ? 1000 : tier === 2 ? 500 : 0) + score;
+      const priority = (tier === 1 ? 1000 : 0) + score;
       const reasons = [];
       if (critical) reasons.push('Rota crítica oficial');
       if (metrics.distance != null && metrics.distance >= 4) reasons.push('Distância elevada');
@@ -307,7 +307,7 @@
     if (panels[1]) panels[1].innerHTML =
       '<h3 style="font-size:13px;margin:0 0 10px">Inteligência de carregamento</h3>'+
       '<p class="muted" style="font-size:10px;line-height:1.6">1. <b>Rota crítica oficial</b>: classe absoluta, sempre antes das demais. '+
-      '2. Dentro de cada classe, score normalizado de 0 a 100 usando distância, ETA, ocupação, mix, prioridade comercial, criticidade disponível e matinal. '+
+      '2. Dentro de cada classe, score normalizado de 0 a 100 usando distância, ETA, ocupação, mix, prioridade comercial, matinal. '+
       '3. Critérios sem fonte aparecem como <b>N/D</b> e não recebem pontos artificiais; o percentual de dados mostra a cobertura do score.</p>'+
       '<div class="priority-legend"><span class="priority-class critical">CRÍTICA</span> Cadastro oficial de rotas críticas '+
       '<span class="priority-class high">ALTA</span> Criticidade alta na matriz '+

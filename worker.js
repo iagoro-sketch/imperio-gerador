@@ -108,7 +108,9 @@ export default {
         const routes = (data.routes || []).map(item => ({
           plate: String(item.plate || ''),
           mix_percent: Number(item.mix_percent) || 0,
-          product_count: Number(item.product_count) || 0
+          product_count: Number(item.product_count) || 0,
+          map_count: Number(item.map_count) || 0,
+          box_count: Number(item.box_count) || 0
         }));
         return new Response(JSON.stringify({
           ok: true,

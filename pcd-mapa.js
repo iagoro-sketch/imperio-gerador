@@ -32,6 +32,10 @@
   let pdfFile = null;
   let result = null;
   let activeTab = 'pcd';
+  let matinalAssignments = new Map();
+  let matinalScaleMonth = '';
+  let matinalScaleFound = false;
+  let matinalScaleSource = '';
 
   function norm(v) {
     return String(v == null ? '' : v).replace(/^\uFEFF/, '').normalize('NFD')
@@ -193,6 +197,357 @@
   async function ensureXLSX() {
     await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',function(){return !!window.XLSX;});
   }
+  function joinBytes(parts) {
+    var total = parts.reduce(function (sum, part) { return sum + part.length; }, 0);
+    var out = new Uint8Array(total), offset = 0;
+    parts.forEach(function (part) { out.set(part, offset); offset += part.length; });
+    return out;
+  }
+  function uint32le(value) {
+    var out = new Uint8Array(4);
+    new DataView(out.buffer).setUint32(0, value >>> 0, true);
+    return out;
+  }
+  function base64Bytes(value) {
+    var binary = atob(value || ''), out = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  }
+  function utf16leBytes(value) {
+    var out = new Uint8Array(value.length * 2), view = new DataView(out.buffer);
+    for (var i = 0; i < value.length; i++) view.setUint16(i * 2, value.charCodeAt(i), true);
+    return out;
+  }
+  function hexBytes(value) {
+    var out = new Uint8Array(value.length / 2);
+    for (var i = 0; i < out.length; i++) out[i] = parseInt(value.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  }
+  async function sha512Bytes(value) {
+    return new Uint8Array(await crypto.subtle.digest('SHA-512', value));
+  }
+  function readCompoundStreams(fileBytes) {
+    var signature = [0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1];
+    for (var s = 0; s < signature.length; s++) if (fileBytes[s] !== signature[s]) throw new Error('O arquivo não é um contêiner Office válido.');
+    var view = new DataView(fileBytes.buffer, fileBytes.byteOffset, fileBytes.byteLength);
+    var sectorSize = 1 << view.getUint16(30, true);
+    var miniSectorSize = 1 << view.getUint16(32, true);
+    var fatCount = view.getUint32(44, true);
+    var directoryStart = view.getUint32(48, true);
+    var miniCutoff = view.getUint32(56, true);
+    var miniFatStart = view.getUint32(60, true);
+    var miniFatCount = view.getUint32(64, true);
+    var difatStart = view.getUint32(68, true);
+    var difatCount = view.getUint32(72, true);
+    var FREE = 0xffffffff, END = 0xfffffffe;
+    function sector(id) {
+      var offset = (id + 1) * sectorSize;
+      if (offset < 0 || offset + sectorSize > fileBytes.length) throw new Error('A escala contém um setor Office inválido.');
+      return fileBytes.subarray(offset, offset + sectorSize);
+    }
+    var fatSectorIds = [];
+    for (var i = 0; i < 109; i++) {
+      var sid = view.getUint32(76 + i * 4, true);
+      if (sid !== FREE && sid !== END) fatSectorIds.push(sid);
+    }
+    var nextDifat = difatStart;
+    for (var di = 0; di < difatCount && nextDifat !== FREE && nextDifat !== END; di++) {
+      var difatBytes = sector(nextDifat), difatView = new DataView(difatBytes.buffer, difatBytes.byteOffset, difatBytes.byteLength);
+      for (var dj = 0; dj < sectorSize / 4 - 1; dj++) {
+        var fatSid = difatView.getUint32(dj * 4, true);
+        if (fatSid !== FREE && fatSid !== END) fatSectorIds.push(fatSid);
+      }
+      nextDifat = difatView.getUint32(sectorSize - 4, true);
+    }
+    fatSectorIds = fatSectorIds.slice(0, fatCount);
+    var fat = [];
+    fatSectorIds.forEach(function (id) {
+      var bytes = sector(id), dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      for (var j = 0; j < sectorSize / 4; j++) fat.push(dv.getUint32(j * 4, true));
+    });
+    function readChain(start, table, limit) {
+      var parts = [], total = 0, seen = new Set(), current = start;
+      while (current !== FREE && current !== END && current < table.length && !seen.has(current) && total < limit) {
+        seen.add(current);
+        var block = sector(current);
+        parts.push(block); total += block.length;
+        current = table[current];
+      }
+      if (limit != null && total < limit) throw new Error('O arquivo oficial está incompleto ou corrompido.');
+      var joined = joinBytes(parts);
+      return limit == null ? joined : joined.subarray(0, limit);
+    }
+    var directory = readChain(directoryStart, fat, 1024 * 1024);
+    var directoryEntries = [];
+    var decoder = new TextDecoder('utf-16le');
+    for (var off = 0; off + 128 <= directory.length; off += 128) {
+      var nameLength = new DataView(directory.buffer, directory.byteOffset + off, 128).getUint16(64, true);
+      var entryView = new DataView(directory.buffer, directory.byteOffset + off, 128);
+      var type = directory[off + 66];
+      if (!type) continue;
+      var name = nameLength >= 2 ? decoder.decode(directory.subarray(off, off + nameLength - 2)) : '';
+      var start = entryView.getUint32(116, true);
+      var size = entryView.getUint32(120, true);
+      if (view.getUint16(26, true) >= 4) size += entryView.getUint32(124, true) * 4294967296;
+      directoryEntries.push({ name:name, type:type, start:start, size:size });
+    }
+    var root = directoryEntries.find(function (entry) { return entry.type === 5; });
+    if (!root) throw new Error('Não encontrei a raiz do arquivo oficial.');
+    var miniFatBytes = miniFatCount ? readChain(miniFatStart, fat, miniFatCount * sectorSize) : new Uint8Array(0);
+    var miniFat = [];
+    var mfView = new DataView(miniFatBytes.buffer, miniFatBytes.byteOffset, miniFatBytes.byteLength);
+    for (var mi = 0; mi + 4 <= miniFatBytes.length; mi += 4) miniFat.push(mfView.getUint32(mi, true));
+    var miniStream = root.size ? readChain(root.start, fat, root.size) : new Uint8Array(0);
+    function readMiniChain(start, size) {
+      var parts = [], total = 0, seen = new Set(), current = start;
+      while (current !== FREE && current !== END && current < miniFat.length && !seen.has(current) && total < size) {
+        seen.add(current);
+        var miniOffset = current * miniSectorSize;
+        parts.push(miniStream.subarray(miniOffset, miniOffset + miniSectorSize));
+        total += miniSectorSize;
+        current = miniFat[current];
+      }
+      if (total < size) throw new Error('Não foi possível ler os metadados protegidos da escala.');
+      return joinBytes(parts).subarray(0, size);
+    }
+    var streams = {};
+    directoryEntries.forEach(function (entry) {
+      if (entry.type !== 2 || !entry.size) return;
+      streams[entry.name] = entry.size >= miniCutoff
+        ? readChain(entry.start, fat, entry.size)
+        : readMiniChain(entry.start, entry.size);
+    });
+    return streams;
+  }
+  async function aesCbcDecryptWithoutPadding(key, iv, ciphertext) {
+    if (!ciphertext.length) return new Uint8Array(0);
+    if (ciphertext.length % 16) throw new Error('Bloco criptografado desalinhado.');
+    var lastCipherBlock = ciphertext.subarray(ciphertext.length - 16);
+    var paddingBlock = new Uint8Array(await crypto.subtle.encrypt(
+      { name:'AES-CBC', iv:lastCipherBlock }, key, new Uint8Array(0)
+    ));
+    return new Uint8Array(await crypto.subtle.decrypt(
+      { name:'AES-CBC', iv:iv }, key, joinBytes([ciphertext, paddingBlock])
+    ));
+  }
+  async function decryptAgileOfficeFile(fileBytes, password) {
+    if (!crypto || !crypto.subtle) throw new Error('Este navegador não oferece criptografia segura para abrir a escala protegida.');
+    var streams = readCompoundStreams(fileBytes);
+    var info = streams.EncryptionInfo, encryptedPackage = streams.EncryptedPackage;
+    if (!info || !encryptedPackage || info.length < 9 || encryptedPackage.length < 24) {
+      throw new Error('A escala não possui um pacote Office protegido compatível.');
+    }
+    var infoView = new DataView(info.buffer, info.byteOffset, info.byteLength);
+    if (infoView.getUint16(0, true) !== 4 || infoView.getUint16(2, true) !== 4) {
+      throw new Error('A escala usa um formato de proteção Office não compatível.');
+    }
+    var xmlText = new TextDecoder('utf-8').decode(info.subarray(8));
+    var xml = new DOMParser().parseFromString(xmlText, 'application/xml');
+    if (xml.getElementsByTagName('parsererror').length) throw new Error('Não foi possível ler os metadados de proteção da escala.');
+    var nodes = Array.from(xml.getElementsByTagName('*'));
+    var keyData = nodes.find(function (node) { return node.localName === 'keyData'; });
+    var passwordKey = nodes.find(function (node) { return node.localName === 'encryptedKey'; });
+    if (!keyData || !passwordKey) throw new Error('A escala não usa a proteção por senha esperada.');
+    if (String(passwordKey.getAttribute('hashAlgorithm')).toUpperCase() !== 'SHA512' ||
+        String(keyData.getAttribute('hashAlgorithm')).toUpperCase() !== 'SHA512' ||
+        String(passwordKey.getAttribute('cipherAlgorithm')).toUpperCase() !== 'AES' ||
+        String(keyData.getAttribute('cipherAlgorithm')).toUpperCase() !== 'AES') {
+      throw new Error('A escala usa parâmetros de criptografia não suportados.');
+    }
+    var passwordSalt = base64Bytes(passwordKey.getAttribute('saltValue'));
+    var spinCount = Number(passwordKey.getAttribute('spinCount'));
+    if (!passwordSalt.length || !Number.isInteger(spinCount) || spinCount < 1 || spinCount > 1000000) {
+      throw new Error('Os parâmetros de proteção da escala são inválidos.');
+    }
+    var h = await sha512Bytes(joinBytes([passwordSalt, utf16leBytes(password)]));
+    for (var iteration = 0; iteration < spinCount; iteration++) {
+      h = await sha512Bytes(joinBytes([uint32le(iteration), h]));
+      if (iteration && iteration % 500 === 0) await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    }
+    async function passwordKeyFor(blockKey) {
+      var digest = await sha512Bytes(joinBytes([h, blockKey]));
+      return digest.subarray(0, 32);
+    }
+    var iv = passwordSalt.subarray(0, 16);
+    var encryptedVerifierInput = base64Bytes(passwordKey.getAttribute('encryptedVerifierHashInput'));
+    var encryptedVerifierHash = base64Bytes(passwordKey.getAttribute('encryptedVerifierHashValue'));
+    var encryptedKeyValue = base64Bytes(passwordKey.getAttribute('encryptedKeyValue'));
+    var keyVerifierInput = await crypto.subtle.importKey('raw', await passwordKeyFor(hexBytes('fea7d2763b4b9e79')), { name:'AES-CBC' }, false, ['encrypt','decrypt']);
+    var verifierInput = await aesCbcDecryptWithoutPadding(keyVerifierInput, iv, encryptedVerifierInput);
+    var keyVerifierHash = await crypto.subtle.importKey('raw', await passwordKeyFor(hexBytes('d7aa0f6d3061344e')), { name:'AES-CBC' }, false, ['encrypt','decrypt']);
+    var verifierHash = await aesCbcDecryptWithoutPadding(keyVerifierHash, iv, encryptedVerifierHash);
+    var calculatedVerifierHash = await sha512Bytes(verifierInput);
+    var validPassword = calculatedVerifierHash.length === verifierHash.length;
+    for (var vi = 0; vi < calculatedVerifierHash.length && validPassword; vi++) {
+      if (calculatedVerifierHash[vi] !== verifierHash[vi]) validPassword = false;
+    }
+    if (!validPassword) throw new Error('A senha informada não confere com a escala oficial.');
+    var keyValueKey = await crypto.subtle.importKey('raw', await passwordKeyFor(hexBytes('146e0be7abacd0d6')), { name:'AES-CBC' }, false, ['encrypt','decrypt']);
+    var secretKey = await aesCbcDecryptWithoutPadding(keyValueKey, iv, encryptedKeyValue);
+    var key = await crypto.subtle.importKey('raw', secretKey, { name:'AES-CBC' }, false, ['encrypt','decrypt']);
+    var packageView = new DataView(encryptedPackage.buffer, encryptedPackage.byteOffset, encryptedPackage.byteLength);
+    var packageSize = packageView.getUint32(0, true) + packageView.getUint32(4, true) * 4294967296;
+    var ciphertext = encryptedPackage.subarray(8);
+    if (!Number.isSafeInteger(packageSize) || packageSize < 1 || ciphertext.length % 16) {
+      throw new Error('O pacote criptografado da escala está inválido.');
+    }
+    var output = new Uint8Array(packageSize), written = 0, blockIndex = 0;
+    for (var offset = 0; offset < ciphertext.length; offset += 4096) {
+      var block = ciphertext.subarray(offset, Math.min(offset + 4096, ciphertext.length));
+      var blockIv = (await sha512Bytes(joinBytes([base64Bytes(keyData.getAttribute('saltValue')), uint32le(blockIndex)]))).subarray(0, 16);
+      var plaintext = await aesCbcDecryptWithoutPadding(key, blockIv, block);
+      var count = Math.min(plaintext.length, packageSize - written);
+      if (count > 0) output.set(plaintext.subarray(0, count), written);
+      written += count;
+      blockIndex++;
+    }
+    if (written !== packageSize || output[0] !== 0x50 || output[1] !== 0x4b) {
+      throw new Error('Não foi possível abrir o conteúdo XLSX da escala.');
+    }
+    return output;
+  }
+  async function workbookBytes(file, password) {
+    var bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) return bytes;
+    if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) {
+      if (!password) throw new Error('Informe a senha da escala oficial para abrir este arquivo protegido.');
+      return await decryptAgileOfficeFile(bytes, password);
+    }
+    throw new Error('Formato de escala não reconhecido. Selecione o arquivo oficial .xlsx.');
+  }
+  function parseOfficialMatinalRows(book) {
+    var targets = [
+      { matinal:1, test:function (name) { return name.includes('top sul') && !name.startsWith('lista'); }, shift:'TOP SUL (06:55)' },
+      { matinal:2, test:function (name) { return name.includes('padrao norte') && !name.startsWith('lista'); }, shift:'PADRÃO NORTE (07:20)' },
+      { matinal:3, test:function (name) { return name.includes('super leste') && !name.startsWith('lista'); }, shift:'SUPER LESTE (07:50)' }
+    ];
+    var byPlate = new Map(), matchedSheets = 0;
+    targets.forEach(function (target) {
+      var sheetName = book.SheetNames.find(function (name) { return target.test(norm(name)); });
+      if (!sheetName) return;
+      var rows = window.XLSX.utils.sheet_to_json(book.Sheets[sheetName], { header:1, raw:false, defval:'' });
+      var headerRow = -1;
+      for (var ri = 0; ri < rows.length; ri++) {
+        var normalized = rows[ri].map(norm);
+        if (normalized.includes('frota') && normalized.includes('placa')) { headerRow = ri; break; }
+      }
+      if (headerRow < 0) return;
+      matchedSheets++;
+      var headers = rows[headerRow].map(norm);
+      var fleetCol = headers.indexOf('frota');
+      var plateCol = headers.indexOf('placa');
+      var orderCol = headers.findIndex(function (v) { return v === 'n' || v === 'numero' || v === 'ordem'; });
+      if (fleetCol < 0 || plateCol < 0 || orderCol < 0) return;
+      for (var rowIndex = headerRow + 1; rowIndex < rows.length; rowIndex++) {
+        var row = rows[rowIndex] || [];
+        var order = numberBR(row[orderCol]);
+        var vehicle = clean(row[fleetCol]).replace(/\D/g, '');
+        var plateValue = plateKey(row[plateCol]);
+        if (!(order > 0) || !vehicle || !plateValue) continue;
+        var assignment = { plate:plateValue, vehicle:vehicle, matinal:target.matinal, shift:target.shift };
+        var previous = byPlate.get(plateValue);
+        if (previous && (previous.matinal !== assignment.matinal || previous.vehicle !== assignment.vehicle)) {
+          throw new Error('A placa ' + plateValue + ' aparece em mais de um matinal na escala oficial.');
+        }
+        byPlate.set(plateValue, assignment);
+      }
+    });
+    if (!matchedSheets) throw new Error('Não encontrei as abas de veículos TOP SUL, PADRÃO NORTE e SUPER LESTE na escala.');
+    if (!byPlate.size) throw new Error('As abas da escala não contêm veículos ativos com frota e placa.');
+    return Array.from(byPlate.values()).sort(function (a,b) { return a.matinal - b.matinal || Number(a.vehicle) - Number(b.vehicle); });
+  }
+  async function parseOfficialMatinalScale(file, password) {
+    var bytes = await workbookBytes(file, password);
+    await ensureXLSX();
+    var book = window.XLSX.read(bytes, { type:'array', cellDates:false, raw:false });
+    return parseOfficialMatinalRows(book);
+  }
+  function monthFromDate(value) {
+    var match = clean(value).match(/^(20\d{2})-(\d{2})/);
+    if (match) return match[1] + '-' + match[2];
+    var now = new Date();
+    return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  }
+  async function matinalApi(payload) {
+    var response = await fetch('/api/priority-matinals', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body:JSON.stringify(payload),
+      credentials:'same-origin'
+    });
+    var data = await response.json().catch(function () { return {}; });
+    if (!response.ok || !data.ok) throw new Error(data.error || 'Não foi possível acessar a escala mensal de matinais.');
+    return data;
+  }
+  async function loadMatinalScale(month, force) {
+    if (!force && matinalScaleMonth === month) return matinalScaleFound;
+    var data = await matinalApi({ action:'get_matinals', month:month });
+    matinalAssignments = new Map((data.assignments || []).map(function (item) {
+      return [plateKey(item.plate), item];
+    }));
+    matinalScaleMonth = month;
+    matinalScaleFound = !!data.found;
+    matinalScaleSource = data.sourceFile || '';
+    setText('pcdmScaleState', data.found
+      ? data.assignmentCount + ' veículos · escala ' + month + ' · ' + (data.sourceFile || 'fonte oficial')
+      : 'Nenhuma escala oficial cadastrada para ' + month + '.');
+    if (data.found) setText('pcdmScaleName', data.sourceFile || 'Escala oficial carregada');
+    return matinalScaleFound;
+  }
+  async function importOfficialMatinalScale() {
+    var fileInput = document.querySelector('#pcd-mapa .pcdm-scale-file');
+    var file = fileInput && fileInput.files && fileInput.files[0];
+    var monthInput = document.getElementById('pcdmScaleMonth');
+    var passwordInput = document.getElementById('pcdmScalePassword');
+    var month = monthInput ? monthInput.value : '';
+    var password = passwordInput ? passwordInput.value : '';
+    if (!file) throw new Error('Selecione o arquivo oficial da escala mensal.');
+    if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Informe o mês de referência da escala.');
+    try {
+      setStatus('Lendo a escala oficial protegida e identificando as placas por matinal...', '');
+      var assignments = await parseOfficialMatinalScale(file, password);
+      var saved = await matinalApi({
+        action:'save_matinals',
+        month:month,
+        sourceFile:file.name,
+        assignments:assignments
+      });
+      matinalAssignments = new Map((saved.assignments || []).map(function (item) {
+        return [plateKey(item.plate), item];
+      }));
+      matinalScaleMonth = month;
+      matinalScaleFound = true;
+      matinalScaleSource = file.name;
+      var counts = [1,2,3].map(function (number) {
+        return assignments.filter(function (item) { return item.matinal === number; }).length;
+      });
+      setText('pcdmScaleName',file.name + ' · ' + assignments.length + ' veículos');
+      setText('pcdmScaleState','Escala ' + month + ' salva · 1º: ' + counts[0] + ' · 2º: ' + counts[1] + ' · 3º: ' + counts[2]);
+      setStatus('Escala oficial salva para ' + month + '. A Priorização já pode aplicar o matinal por placa.','success');
+      if (result && monthFromDate(result.date) === month) {
+        applyMatinalsToResult(result, true);
+        publishPriorityToEngine(result);
+        setStatus('Escala oficial atualizada e aplicada novamente à priorização do dia.','success');
+      }
+    } finally {
+      if (passwordInput) passwordInput.value = '';
+      if (fileInput) fileInput.value = '';
+    }
+  }
+  function applyMatinalsToResult(data, found) {
+    data.rows = (data.rows || []).map(function (row) {
+      var scale = matinalAssignments.get(plateKey(row.plate));
+      return Object.assign({}, row, {
+        matinal: found && scale ? Number(scale.matinal) : null,
+        matinalShift: found && scale ? clean(scale.shift) : ''
+      });
+    });
+    data.matinalScaleFound = !!found;
+    data.matinalScaleMonth = matinalScaleMonth;
+    data.matinalUnmatchedCount = data.rows.filter(function (row) { return !row.matinal; }).length;
+    return data;
+  }
+
   async function parsePDFMaps(file) {
     await ensurePDFJS();
     const buffer = await file.arrayBuffer();

@@ -391,7 +391,52 @@
       '#pcd-mapa .pcdm-empty{text-align:center;padding:25px;color:#9bb2c8;font-size:11px}',
       '#pcd-mapa .pcdm-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 1px 0;font-size:9px;color:#809bb2}',
       '@media(max-width:980px){#pcd-mapa .pcdm-uploadgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}',
-      '@media(max-width:650px){#pcd-mapa .pcdm-wrap{padding:10px 12px 22px}#pcd-mapa .pcdm-title{font-size:22px}#pcd-mapa .pcdm-uploadgrid{grid-template-columns:1fr}#pcd-mapa .pcdm-cards{gap:7px}#pcd-mapa .pcdm-card{height:62px!important;min-height:62px!important;max-height:62px!important;padding:8px 10px!important}#pcd-mapa .pcdm-value{font-size:18px}#pcd-mapa .pcdm-head{align-items:flex-start}}'
+      '@media(max-width:650px){#pcd-mapa .pcdm-wrap{padding:10px 12px 22px}#pcd-mapa .pcdm-title{font-size:22px}#pcd-mapa .pcdm-uploadgrid{grid-template-columns:1fr}#pcd-mapa .pcdm-cards{gap:7px}#pcd-mapa .pcdm-card{height:62px!important;min-height:62px!important;max-height:62px!important;padding:8px 10px!important}#pcd-mapa .pcdm-value{font-size:18px}#pcd-mapa .pcdm-head{align-items:flex-start}}',
+      /* Visual refinements: styles are scoped to PCD/MAPA only. */
+      '#pcd-mapa{max-width:100%;overflow-x:clip}',
+      '#pcd-mapa .pcdm-wrap{max-width:1480px;padding:18px clamp(16px,2.1vw,30px) 30px}',
+      '#pcd-mapa .pcdm-head{align-items:flex-end;gap:18px;margin-bottom:20px}',
+      '#pcd-mapa .pcdm-head>div:first-child{flex:1 1 520px;min-width:0}',
+      '#pcd-mapa .pcdm-title{font-size:28px;line-height:1.12;letter-spacing:-.035em;margin:0 0 7px}',
+      '#pcd-mapa .pcdm-sub{font-size:12px;line-height:1.55;color:#a7bbce;max-width:650px}',
+      '#pcd-mapa .pcdm-actions{flex:0 0 auto;justify-content:flex-end;gap:9px}',
+      '#pcd-mapa .pcdm-btn{min-height:38px;border-radius:10px;padding:9px 15px;font-size:11px;letter-spacing:.005em}',
+      '#pcd-mapa .pcdm-btn:disabled{opacity:.62;background:#122a3d;color:#a1b5c7;border-color:#29445c;cursor:not-allowed}',
+      '#pcd-mapa .pcdm-btn.main:disabled{background:#15516f;color:#b8d8e8;border-color:#286987}',
+      '#pcd-mapa .pcdm-uploadgrid{gap:11px;margin-bottom:12px}',
+      '#pcd-mapa .pcdm-upload{min-height:72px;padding:12px 14px;border-radius:12px;gap:12px;background:linear-gradient(145deg,rgba(15,37,57,.94),rgba(9,27,44,.96));border-color:#29465f}',
+      '#pcd-mapa .pcdm-fileicon{width:34px;height:34px;flex-basis:34px;border-radius:10px;font-size:11px}',
+      '#pcd-mapa .pcdm-filecopy{gap:5px}',
+      '#pcd-mapa .pcdm-filecopy strong{font-size:12px;font-weight:750}',
+      '#pcd-mapa .pcdm-filecopy small{font-size:10px;color:#9db2c6}',
+      '#pcd-mapa .pcdm-matrixline{font-size:10px;margin:0 1px 16px;color:#a3b7c9}',
+      '#pcd-mapa .pcdm-link{font-size:10px;padding:6px 9px;border-radius:7px;transition:background .15s,color .15s}',
+      '#pcd-mapa .pcdm-link:hover{background:rgba(65,139,180,.13);color:#c7eaff}',
+      '#pcd-mapa .pcdm-cards{gap:12px;margin-bottom:16px}',
+      '#pcd-mapa .pcdm-card{height:76px!important;min-height:76px!important;max-height:76px!important;border-radius:12px;padding:12px 15px!important;background:linear-gradient(145deg,#102940,#0c2032);border-color:#2a4a64;box-shadow:0 5px 16px rgba(0,0,0,.08)}',
+      '#pcd-mapa .pcdm-label{font-size:9px;letter-spacing:.075em;color:#9bb2c6}',
+      '#pcd-mapa .pcdm-value{font-size:24px;letter-spacing:-.02em}',
+      '#pcd-mapa .pcdm-status{border-radius:10px;padding:11px 14px;margin-bottom:13px;font-size:11px}',
+      '#pcd-mapa .pcdm-warning{border-radius:10px;padding:11px 14px;margin-bottom:13px;font-size:11px}',
+      '#pcd-mapa .pcdm-tabs{gap:7px;margin:2px 0 12px;padding-bottom:9px;border-bottom-color:#29465e}',
+      '#pcd-mapa .pcdm-tab{border:1px solid transparent;border-radius:9px;padding:10px 14px;font-size:11px;transition:background .15s,border-color .15s,color .15s}',
+      '#pcd-mapa .pcdm-tab:hover{background:rgba(44,97,132,.18);color:#e4f2fc}',
+      '#pcd-mapa .pcdm-tab.active{background:#12334b;border:1px solid #285675;color:#f1f8fd;box-shadow:inset 0 -2px 0 #4ea1ce}',
+      '#pcd-mapa .pcdm-tablebox{overflow:auto;border:1px solid #29465f;border-radius:12px;background:#081a2a;box-shadow:0 8px 22px rgba(0,0,0,.10)}',
+      '#pcd-mapa .pcdm-tablebox.is-empty{overflow:hidden}',
+      '#pcd-mapa .pcdm-tablebox.is-empty table{min-width:0;width:100%}',
+      '#pcd-mapa table{min-width:920px}',
+      '#pcd-mapa th{padding:12px 13px;font-size:9px;letter-spacing:.06em;background:#102b42;color:#afc3d5;border-bottom-color:#2b4a63}',
+      '#pcd-mapa td{padding:11px 13px;font-size:11px;border-bottom-color:rgba(54,82,105,.58)}',
+      '#pcd-mapa tbody tr:nth-child(even){background:rgba(17,42,63,.28)}',
+      '#pcd-mapa tbody tr:hover{background:rgba(35,84,116,.24)}',
+      '#pcd-mapa .pcdm-tag{padding:4px 8px;font-size:9px}',
+      '#pcd-mapa .pcdm-empty{min-height:108px;display:flex;align-items:center;justify-content:center;padding:22px;font-size:12px;color:#9db3c7}',
+      '#pcd-mapa .pcdm-foot{margin:10px 2px 0;font-size:10px;color:#91a9bd}',
+      '.nav button[data-view="pcd-mapa"]{display:flex;align-items:center;gap:11px;white-space:nowrap;text-align:left;overflow:hidden}',
+      '.nav button[data-view="pcd-mapa"]>.pcdm-nav-label{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;color:inherit;line-height:inherit}',
+      '@media(max-width:980px){#pcd-mapa .pcdm-head{align-items:flex-start}#pcd-mapa .pcdm-actions{width:100%;justify-content:flex-start}}',
+      '@media(max-width:650px){#pcd-mapa .pcdm-wrap{padding:12px 12px 24px}#pcd-mapa .pcdm-title{font-size:23px}#pcd-mapa .pcdm-uploadgrid{grid-template-columns:1fr}#pcd-mapa .pcdm-card{height:64px!important;min-height:64px!important;max-height:64px!important}#pcd-mapa .pcdm-value{font-size:19px}#pcd-mapa .pcdm-actions{width:100%}#pcd-mapa .pcdm-btn{flex:1}#pcd-mapa .pcdm-tabs{flex-wrap:wrap}#pcd-mapa .pcdm-foot{font-size:9px}}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -422,7 +467,7 @@
         '</div>' +
         '<div class="pcdm-warning" id="pcdmWarnings" hidden></div>' +
         '<div class="pcdm-tabs"><button class="pcdm-tab active" data-tab="pcd" type="button">Prévia PCD</button><button class="pcdm-tab" data-tab="mapa" type="button">Prévia MAPA</button><span style="flex:1"></span><button class="pcdm-btn main" id="pcdmProcess" type="button">Processar relatórios</button></div>' +
-        '<div class="pcdm-tablebox"><table><thead id="pcdmThead"></thead><tbody id="pcdmTbody"><tr><td><div class="pcdm-empty">Envie o CSV e o PDF para ordenar os relatórios.</div></td></tr></tbody></table></div>' +
+        '<div class="pcdm-tablebox is-empty"><table><thead id="pcdmThead"></thead><tbody id="pcdmTbody"><tr><td><div class="pcdm-empty">Envie o CSV e o PDF para ordenar os relatórios.</div></td></tr></tbody></table></div>' +
         '<div class="pcdm-foot"><span>Ordem crescente pelo campo Número Rota.</span><span id="pcdmFootInfo">A matriz fica salva somente neste navegador.</span></div>' +
       '</div>';
     first.parentElement.appendChild(view);
@@ -449,6 +494,8 @@
     const head = document.getElementById('pcdmThead');
     const body = document.getElementById('pcdmTbody');
     if (!head || !body) return;
+    const box = document.querySelector('#pcd-mapa .pcdm-tablebox');
+    if (box) box.classList.add('is-empty');
     head.innerHTML = '';
     body.innerHTML = '<tr><td><div class="pcdm-empty">' + esc(message) + '</div></td></tr>';
   }
@@ -477,6 +524,8 @@
     const head = document.getElementById('pcdmThead');
     const body = document.getElementById('pcdmTbody');
     const rows = result.rows;
+    const tableBox = document.querySelector('#pcd-mapa .pcdm-tablebox');
+    if (tableBox) tableBox.classList.remove('is-empty');
     if (activeTab === 'pcd') {
       head.innerHTML = '<tr><th>Nº Rota</th><th>Placa</th><th>Nº Ordem</th><th>Prev. Cheg</th><th>Motorista</th><th>KM</th><th>Volume</th><th>Nome Rota</th><th>Quant. Par</th><th>Mapa(s)</th></tr>';
       body.innerHTML = rows.map(function (r) {
@@ -731,24 +780,36 @@
     if (!nav) return false;
     const buttonExists = nav.querySelector('button[data-view="pcd-mapa"]');
     let button = buttonExists;
+    const sample = nav.querySelector('button[data-view]:not([data-view="pcd-mapa"])');
     if (!button) {
       button = document.createElement('button');
-      const sample = nav.querySelector('button[data-view]');
       if (sample) {
-        button.className = sample.className.replace(/\bactive\b/g,'').trim();
-        button.innerHTML = sample.innerHTML;
-        const labels = button.querySelectorAll('span');
-        if (labels.length) labels[labels.length - 1].textContent = 'PCD/MAPA';
-        else button.textContent = 'PCD/MAPA';
-        if (norm(button.textContent).indexOf('pcd mapa') < 0) button.textContent = 'PCD/MAPA';
+        button.className = sample.className.replace(/\\bactive\\b/g,'').trim();
         sample.parentNode.insertBefore(button,sample.nextSibling);
       } else {
-        button.textContent = 'PCD/MAPA';
         nav.appendChild(button);
       }
       button.type = 'button';
       button.dataset.view = 'pcd-mapa';
       button.title = 'Ordenar e exportar os relatórios PCD e MAPA';
+    }
+    // Rebuild only the label/icon markup. This avoids carrying leftover text
+    // from the copied menu entry ("Visão Geral") into the PCD/MAPA button.
+    if (button.dataset.pcdmNavMarkup !== 'clean-v2') {
+      const iconSource = sample && (sample.querySelector('svg, .nav-icon, [aria-hidden="true"]') || sample.firstElementChild);
+      button.innerHTML = '';
+      if (iconSource) button.appendChild(iconSource.cloneNode(true));
+      else {
+        const glyph = document.createElement('span');
+        glyph.setAttribute('aria-hidden','true');
+        glyph.textContent = '⇄';
+        button.appendChild(glyph);
+      }
+      const label = document.createElement('span');
+      label.className = 'pcdm-nav-label';
+      label.textContent = 'PCD/MAPA';
+      button.appendChild(label);
+      button.dataset.pcdmNavMarkup = 'clean-v2';
     }
     if (!button.dataset.pcdmBound) {
       button.dataset.pcdmBound = '1';

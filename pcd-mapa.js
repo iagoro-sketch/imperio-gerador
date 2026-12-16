@@ -112,9 +112,9 @@
   function timeOfDay(value) {
     const s = clean(value);
     if (!s) return '';
-    const m = s.match(/(?:^|[ T])([01]?\\d|2[0-3]):([0-5]\\d)(?::[0-5]\\d)?(?:\\.\\d+)?(?:\\s*(?:Z|[+-]\\d{2}:?\\d{2}))?$/i);
+    const m = s.match(/(?:^|[ T])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?:[.,]\d+)?(?:\s*(?:Z|[+-]\d{2}:?\d{2}))?$/i);
     if (m) return m[1].padStart(2,'0') + ':' + m[2];
-    const direct = s.match(/^([01]?\\d|2[0-3]):([0-5]\\d)$/);
+    const direct = s.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
     return direct ? direct[1].padStart(2,'0') + ':' + direct[2] : '';
   }
 

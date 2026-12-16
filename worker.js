@@ -100,7 +100,7 @@ export default {
         });
         const data = await upstream.json().catch(() => ({}));
         if (!upstream.ok || !data.ok) {
-          return new Response(JSON.stringify({ error: data.error || 'Falha ao consultar mix histórico' }), {
+          return new Response(JSON.stringify({ error: data.error || 'Falha ao consultar mix da carga do dia' }), {
             status: upstream.status || 502,
             headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
           });
@@ -123,7 +123,7 @@ export default {
         });
       } catch (error) {
         console.error('priority mix proxy', error);
-        return new Response(JSON.stringify({ error: 'Não foi possível consultar o mix histórico' }), {
+        return new Response(JSON.stringify({ error: 'Não foi possível consultar o mix da carga do dia' }), {
           status: 502,
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
         });
@@ -189,7 +189,7 @@ export default {
         patch.includes('/pedido-minimo.js') ? '' : '<script src="/pedido-minimo.js?v=2"><\\/script>',
         patch.includes('/pcd-mapa.js') ? '' : '<script src="/pcd-mapa.js?v=35-10-53"><\\/script>',
         patch.includes('/status-card-cleanup.js') ? '' : '<script src="/status-card-cleanup.js?v=20261216-1"><\\/script>',
-        patch.includes('/prioritization.js') ? '' : '<script src="/prioritization.js?v=20261216-16"><\\/script>'
+        patch.includes('/prioritization.js') ? '' : '<script src="/prioritization.js?v=20261216-17"><\\/script>'
       ].join('');
       const html = patchTags
         ? shell.slice(0, end) + patchTags + shell.slice(end)

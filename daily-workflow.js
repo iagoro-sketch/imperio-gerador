@@ -174,11 +174,11 @@
     writeState(s);
   }
 
-  async function saveInputFiles(input) {
+  async function saveInputFiles(input, filesSnapshot) {
     if (shouldSkipInput(input)) return;
+    const files = Array.isArray(filesSnapshot) ? filesSnapshot : Array.from(input.files || []);
     await checkDay();
     const key = inputKey(input);
-    const files = Array.from(input.files || []);
     const db = await openDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction('files', 'readwrite');
@@ -443,9 +443,10 @@
   document.addEventListener('change', event => {
     const input = event.target;
     if (shouldSkipInput(input) || input.dataset.dwfRestoring === '1') return;
+    const filesSnapshot = Array.from(input.files || []);
     const stage = stageForInput(input);
     if (stage) invalidate(stage);
-    saveInputFiles(input).then(refreshStorageLabel).catch(error => {
+    saveInputFiles(input, filesSnapshot).then(refreshStorageLabel).catch(error => {
       console.warn('[DWS workflow] não foi possível guardar arquivo:', error);
       notify('Não foi possível guardar um arquivo para reutilização após atualizar a página. Verifique o espaço disponível no navegador.', 'warn');
     });

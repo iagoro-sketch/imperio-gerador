@@ -1108,7 +1108,8 @@
         duration: clean(r.duration),
         deliveryCount: maps > 0 ? maps : (deliveries > 0 ? deliveries : null),
         mapCount: maps,
-        matinal: null
+        matinal: Number(r.matinal) >= 1 && Number(r.matinal) <= 3 ? Number(r.matinal) : null,
+        matinalShift: clean(r.matinalShift)
       };
     });
     window.__DWS_PCD_PRIORITY_ROWS__ = rows.map(function (r) { return Object.assign({},r); });
@@ -1128,19 +1129,39 @@
       const routes = parseRoutes(await csvFile.text());
       const pdfData = await parsePDFMaps(pdfFile);
       result = buildResult(routes,pdfData);
+      var scaleFound = false;
+      var scaleMonth = monthFromDate(result.date);
+      try {
+        scaleFound = await loadMatinalScale(scaleMonth, true);
+      } catch (scaleError) {
+        matinalAssignments = new Map();
+        matinalScaleMonth = '';
+        matinalScaleFound = false;
+        setText('pcdmScaleState','Falha ao consultar a escala oficial: ' + (scaleError.message || String(scaleError)));
+      }
+      applyMatinalsToResult(result, scaleFound);
       setText('pcdmRoutes',result.routeCount.toLocaleString('pt-BR'));
       setText('pcdmMaps',result.mapCount.toLocaleString('pt-BR'));
       setText('pcdmPending',result.pending.toLocaleString('pt-BR'));
-      setText('pcdmFootInfo',result.pdfPages + ' páginas lidas · ' + result.plateCount + ' placas na matriz ativa');
+      setText('pcdmFootInfo',result.pdfPages + ' páginas lidas · ' + result.plateCount + ' placas na matriz ativa · escala ' + scaleMonth);
       renderWarnings(result);
       activeTab = 'pcd';
       renderPreview();
       setExportEnabled(true);
       publishPriorityToEngine(result);
+      var statusMessages = [];
       if (result.pending || result.warnings.length) {
-        setStatus('Processamento concluído com ' + result.pending + ' rota(s) pendente(s) de vínculo. Revise os avisos antes de exportar.','error');
+        statusMessages.push('Processamento concluído com ' + result.pending + ' rota(s) pendente(s) de vínculo. Revise os avisos antes de exportar.');
+      }
+      if (!scaleFound) {
+        statusMessages.push('A escala oficial de ' + scaleMonth + ' não está cadastrada; o critério matinal ficará N/D.');
+      } else if (result.matinalUnmatchedCount > 0) {
+        statusMessages.push(result.matinalUnmatchedCount + ' rota(s) não encontraram placa na escala oficial; matinal N/D nessas rotas.');
+      }
+      if (statusMessages.length) {
+        setStatus(statusMessages.join(' '),'error');
       } else {
-        setStatus('Processamento concluído. As ' + result.routeCount + ' rotas foram ordenadas e vinculadas corretamente.','success');
+        setStatus('Processamento concluído. As ' + result.routeCount + ' rotas foram ordenadas, vinculadas e receberam matinal da escala oficial.','success');
       }
     } catch (e) {
       result = null;

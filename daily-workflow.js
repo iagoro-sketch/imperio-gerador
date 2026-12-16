@@ -17,6 +17,7 @@
   let dbAvailable = true;
   let currentDay = localDay();
   let initialCleanup = Promise.resolve();
+  let initialDayChanged = false;
   let restoreScheduled = false;
   let pcdRecoveryScheduled = false;
   let noticeTimer = null;
@@ -122,6 +123,7 @@
   try {
     const storedDay = localStorage.getItem(DAY_KEY);
     if (storedDay !== currentDay) {
+      initialDayChanged = true;
       localStorage.setItem(DAY_KEY, currentDay);
       localStorage.removeItem(STATE_KEY);
       localStorage.removeItem(MATRIX_KEY);
@@ -489,6 +491,9 @@
     });
     if (document.body) observer.observe(document.body, { childList: true, subtree: true });
     restoreAll().then(renderFlow);
+  }
+  if (initialDayChanged) {
+    window.dispatchEvent(new CustomEvent('dws:daily-workflow-day-changed', { detail: { day: currentDay, initial: true } }));
   }
   boot();
   console.info('[DWS workflow] Fluxo diário PCD → Segmentação → Priorização ativo.');

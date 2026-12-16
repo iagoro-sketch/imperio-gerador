@@ -98,11 +98,11 @@
   function scoreRouteCriticality(value) {
     if (value == null || clean(value) === '') return null;
     const s = norm(value);
-    if (s.includes('muito critica')) return 5;
-    if (s === 'critica' || s.includes('rota critica')) return 4;
-    if (s.includes('medio critica') || s.includes('media critica')) return 3;
-    if (s.includes('pouco critica')) return 2;
     if (s.includes('muito pouco critica')) return 1;
+    if (s.includes('pouco critica')) return 2;
+    if (s.includes('medio critica') || s.includes('media critica')) return 3;
+    if (s.includes('muito critica')) return 5;
+    if (s === 'critica' || s === 'rota critica') return 4;
     const n = num(value);
     if (n == null) return null;
     if (n >= 45) return 5;
@@ -134,9 +134,9 @@
       const volume = num(x.volume != null ? x.volume : sourceVolume.value);
       const sourceEta = field(x, ['Prev. Cheg','Previsão Chegada','ETA','Tempo Estimado']);
       const arrival = x.arrival || sourceEta.value || '';
-      const mix = field(x, ['% Mix','Mix %','Mix Histórico','Mix Historico','Mix']);
-      const commercial = field(x, ['Prioridade Comercial','Prioridade de Vendas','Prioridade Vendas','Comercial']);
-      const routeCritical = field(x, ['Priorização Rota Crítica','Prioridade Rota Crítica','Criticidade da Rota','Criticidade']);
+      const mix = x.mixPct != null ? {value:x.mixPct,name:'% Mix'} : field(x, ['% Mix','Mix %','Mix Histórico','Mix Historico','Mix']);
+      const commercial = x.commercialPriority != null ? {value:x.commercialPriority,name:'Prioridade Comercial'} : field(x, ['Prioridade Comercial','Prioridade de Vendas','Prioridade Vendas','Comercial']);
+      const routeCritical = x.routeCriticality != null ? {value:x.routeCriticality,name:'Priorização Rota Crítica'} : field(x, ['Priorização Rota Crítica','Prioridade Rota Crítica','Criticidade da Rota','Criticidade']);
       const matinal = Number(x.matinal || 0);
       const critical = criticalRecord({vehicle:fleet,plate:plateValue});
       const metrics = {

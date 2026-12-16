@@ -708,6 +708,33 @@
     } catch (e) { setStatus(e.message || String(e),'error'); }
   }
 
+  function publishPriorityToEngine(data) {
+    if (typeof window.finalizePriority !== 'function') {
+      console.warn('PCD/MAPA: motor de priorização ainda não está disponível.');
+      return;
+    }
+    const rows = (data.rows || []).filter(function (r) {
+      return clean(r.vehicle) !== '' && plateKey(r.plate) !== '';
+    }).map(function (r) {
+      const maps = Array.isArray(r.maps) ? r.maps.length : 0;
+      const deliveries = Number(r.deliveries) || 0;
+      return {
+        vehicle: clean(r.vehicle),
+        plate: plateKey(r.plate),
+        route: clean(r.routeName),
+        driver: clean(r.driver),
+        volume: Number(r.volume) > 0 ? Number(r.volume) : null,
+        km: Number(r.km) > 0 ? Number(r.km) : null,
+        arrival: clean(r.duration),
+        deliveryCount: maps > 0 ? maps : (deliveries > 0 ? deliveries : null),
+        mapCount: maps,
+        matinal: null
+      };
+    });
+    window.__DWS_PCD_PRIORITY_ROWS__ = rows.map(function (r) { return Object.assign({},r); });
+    window.finalizePriority(rows, 'PCD/MAPA · ' + (csvFile ? csvFile.name : 'relatórios do dia'), true);
+  }
+
   async function processFiles() {
     if (!csvFile || !pdfFile) {
       setStatus('Selecione o CSV do roteirizador e o PDF de mapas antes de processar.','error');
@@ -729,6 +756,7 @@
       activeTab = 'pcd';
       renderPreview();
       setExportEnabled(true);
+      publishPriorityToEngine(result);
       if (result.pending || result.warnings.length) {
         setStatus('Processamento concluído com ' + result.pending + ' rota(s) pendente(s) de vínculo. Revise os avisos antes de exportar.','error');
       } else {

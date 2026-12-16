@@ -189,7 +189,8 @@ export default {
         patch.includes('/pedido-minimo.js') ? '' : '<script src="/pedido-minimo.js?v=2"><\\/script>',
         patch.includes('/pcd-mapa.js') ? '' : '<script src="/pcd-mapa.js?v=35-10-53"><\\/script>',
         patch.includes('/status-card-cleanup.js') ? '' : '<script src="/status-card-cleanup.js?v=20261216-1"><\\/script>',
-        patch.includes('/prioritization.js') ? '' : '<script src="/prioritization.js?v=20261216-17"><\\/script>'
+        patch.includes('/prioritization.js') ? '' : '<script src="/prioritization.js?v=20261216-17"><\\/script>',
+        patch.includes('/daily-session.js') ? '' : '<script src="/daily-session.js?v=20261216-2"><\\/script>'
       ].join('');
       const html = patchTags
         ? shell.slice(0, end) + patchTags + shell.slice(end)

@@ -284,9 +284,9 @@
     const body = document.getElementById('priorityBody');
     if (body) {
       body.innerHTML = rows.length ? rows.map((x,i) => {
-        const cls = x.priorityTier === 1 ? 'critical' : x.priorityTier === 2 ? 'high' : 'normal';
+        const cls = x.priorityTier === 1 ? 'critical' : 'normal';
         const badge = x.priorityClass === 'CRÍTICA' ? '<span class="priority-class critical">CRÍTICA</span>' :
-          x.priorityClass === 'ALTA' ? '<span class="priority-class high">ALTA</span>' : '<span class="priority-class normal">NORMAL</span>';
+          '<span class="priority-class normal">NORMAL</span>';
         const eta = clean(x.arrival) || '-';
         const mix = x.metrics.mix == null ? 'N/D' : String(x.metrics.mix) + '/5';
         const commercial = x.metrics.commercial == null ? 'N/D' : String(x.metrics.commercial) + '/5';
@@ -310,8 +310,7 @@
       '2. Dentro de cada classe, score normalizado de 0 a 100 usando distância, ETA, ocupação, mix, prioridade comercial, matinal. '+
       '3. Critérios sem fonte aparecem como <b>N/D</b> e não recebem pontos artificiais; o percentual de dados mostra a cobertura do score.</p>'+
       '<div class="priority-legend"><span class="priority-class critical">CRÍTICA</span> Cadastro oficial de rotas críticas '+
-      '<span class="priority-class high">ALTA</span> Criticidade alta na matriz '+
-      '<span class="priority-class normal">NORMAL</span> Demais rotas.</div>'+
+      '<span class="priority-class normal">NORMAL</span> Demais rotas, ordenadas pelo score balanceado.</div>'+
       '<div class="alert show warn" style="margin-top:10px">Mix histórico e prioridade comercial só pontuam quando a planilha de entrada trouxer esses campos. O motor não presume valores.</div>';
   };
 
@@ -321,10 +320,8 @@
     '#priority table{min-width:1060px}',
     '#priority .tablewrap{overflow:auto}',
     '#priority .priority-row.critical{background:rgba(190,55,55,.10)}',
-    '#priority .priority-row.high{background:rgba(219,147,44,.08)}',
     '#priority .priority-class{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:.03em;white-space:nowrap}',
     '#priority .priority-class.critical{background:rgba(215,70,70,.2);color:#ff9d9d;border:1px solid rgba(255,125,125,.35)}',
-    '#priority .priority-class.high{background:rgba(218,152,55,.17);color:#ffd18a;border:1px solid rgba(255,200,110,.28)}',
     '#priority .priority-class.normal{background:rgba(84,130,175,.14);color:#acc7e3;border:1px solid rgba(132,167,202,.24)}',
     '#priority .priority-coverage,#priority .priority-details{display:block;font-size:9px;color:#94abc2;line-height:1.45;margin-top:3px;max-width:380px;white-space:normal}',
     '#priority .priority-legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:10px;color:#9bb1c8}'

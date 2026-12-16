@@ -736,7 +736,7 @@
         setStatus('Processamento concluído. As ' + result.routeCount + ' rotas foram ordenadas e vinculadas corretamente.','success');
       }
       window.__DWS_PCD_RESULT__ = result;
-      window.dispatchEvent(new CustomEvent('dws:pcd-ready',{detail:{date:result.date,routeCount:result.routeCount,mapCount:result.mapCount,pending:result.pending}}));
+      window.dispatchEvent(new CustomEvent('dws:pcd-ready',{detail:{date:result.date,routeCount:result.routeCount,mapCount:result.mapCount,pending:result.pending,warningCount:result.warnings.length}}));
     } catch (e) {
       result = null;
       setText('pcdmRoutes','—'); setText('pcdmMaps','—'); setText('pcdmPending','—');

@@ -359,7 +359,9 @@ export default {
 
       const shell = (await asset.text())
         .replace("fetch('./app-v34.b64?v=35-10-35',{cache:'no-store'})", "fetch('./app-v34.b64?v=35-10-35',{cache:'default'})")
-        .replace("./d1-v35-10-41.js?v=35-10-41", "/d1-v35-10-52.js?v=35-10-52");
+        .replace("./d1-v35-10-41.js?v=35-10-41", "/d1-v35-10-52.js?v=35-10-52")
+        .replace("./pcd-mapa.js?v=35-10-51", "./pcd-mapa.js?v=20261217-2")
+        .replace("./prioritization.js?v=20261216-17", "./prioritization.js?v=20261217-2");
       const start = shell.indexOf("const patch='");
       const end = start >= 0 ? shell.indexOf("';", start) : -1;
       if (start < 0 || end < 0) {

@@ -118,22 +118,133 @@ document.getElementById("loginForm").addEventListener("submit", function (event)
   }
 });
 </script>
-<script type="module">
-let createClient;
-try {
-  ({ createClient } = await import("https://esm.sh/@supabase/supabase-js@2"));
-} catch (primaryError) {
-  try {
-    ({ createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"));
-  } catch (fallbackError) {
-    const message = document.getElementById("loginMessage");
+<script>
+window.__ctModuleReady = false;
+document.getElementById("loginForm").addEventListener("submit", function (event) {
+  if (!window.__ctModuleReady) {
+    event.preventDefault();
+    var message = document.getElementById("loginMessage");
     message.className = "message error";
-    message.textContent = "Não foi possível carregar o componente seguro de autenticação. Verifique a conexão e recarregue a página.";
-    throw fallbackError;
+    message.textContent = "O sistema de autenticação ainda está inicializando. Recarregue a página e tente novamente.";
   }
+});
+
+function createClient(baseUrl, apiKey) {
+  const storageKey = "ct-supabase-session";
+  let currentSession = null;
+  try { currentSession = JSON.parse(localStorage.getItem(storageKey) || "null"); } catch (_) {}
+  const authHeaders = (token) => ({
+    apikey: apiKey,
+    Authorization: "Bearer " + (token || apiKey)
+  });
+  async function call(path, options = {}, token = currentSession?.access_token) {
+    const response = await fetch(baseUrl + path, {
+      ...options,
+      headers: {
+        ...authHeaders(token),
+        ...(options.headers || {})
+      }
+    });
+    const raw = await response.text();
+    let body = null;
+    try { body = raw ? JSON.parse(raw) : null; } catch (_) { body = raw; }
+    if (!response.ok) {
+      const message = body?.message || body?.msg || body?.error_description || body?.error || (typeof body === "string" ? body : "Erro HTTP " + response.status);
+      const error = new Error(message);
+      error.status = response.status;
+      error.code = body?.code;
+      throw error;
+    }
+    return { response, body };
+  }
+  function saveSession(value) {
+    currentSession = value;
+    if (value) localStorage.setItem(storageKey, JSON.stringify(value));
+    else localStorage.removeItem(storageKey);
+  }
+  class Query {
+    constructor(table) { this.table=table; this.params=new URLSearchParams(); this.method="GET"; this.body=null; this.wantCount=false; this.head=false; this.returning=false; this.one=false; }
+    select(columns="*", options={}) { this.params.set("select",columns); this.wantCount=options.count==="exact"; this.head=!!options.head; if(this.method!=="GET")this.returning=true; return this; }
+    eq(field,value) { this.params.set(field,"eq."+String(value)); return this; }
+    order(field,options={}) { this.params.set("order",field+"."+(options.ascending===false?"desc":"asc")); return this; }
+    limit(value) { this.params.set("limit",String(value)); return this; }
+    insert(value) { this.method="POST"; this.body=value; return this; }
+    update(value) { this.method="PATCH"; this.body=value; return this; }
+    single() { this.one=true; return this; }
+    async execute() {
+      const query=this.params.toString();
+      const path="/rest/v1/"+encodeURIComponent(this.table)+(query?"?"+query:"");
+      const headers={"Content-Type":"application/json"};
+      if(this.returning) headers.Prefer="return=representation";
+      if(this.wantCount) headers.Prefer=(headers.Prefer?headers.Prefer+",":"")+"count=exact";
+      if(this.one) headers.Accept="application/vnd.pgrst.object+json";
+      try {
+        const {response,body}=await call(path,{method:this.head?"HEAD":this.method,headers,body:this.body==null?undefined:JSON.stringify(this.body)});
+        const range=response.headers.get("content-range");
+        const count=range&&range.includes("/")?Number(range.split("/")[1]):null;
+        return {data:this.head?null:body,error:null,count:Number.isFinite(count)?count:null};
+      } catch(error) { return {data:null,error,count:null}; }
+    }
+    then(resolve,reject) { return this.execute().then(resolve,reject); }
+  }
+  const auth = {
+    async getSession() { return {data:{session:currentSession},error:null}; },
+    async signInWithPassword({email,password}) {
+      try {
+        const {body}=await call("/auth/v1/token?grant_type=password",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({email,password})
+        },apiKey);
+        saveSession(body);
+        return {data:{user:body.user,session:body},error:null};
+      } catch(error) { return {data:{user:null,session:null},error}; }
+    },
+    async setSession(value) {
+      try {
+        let next=value;
+        if(!next.user && next.access_token) {
+          const {body}=await call("/auth/v1/user",{},next.access_token);
+          next={...next,user:body};
+        }
+        saveSession(next);
+        return {data:{user:next.user,session:next},error:null};
+      } catch(error) { return {data:{user:null,session:null},error}; }
+    },
+    async signOut() {
+      try { if(currentSession?.access_token) await call("/auth/v1/logout",{method:"POST"},currentSession.access_token); } catch(_) {}
+      saveSession(null);
+      return {error:null};
+    }
+  };
+  const storage = {
+    from(bucket) {
+      return {
+        async upload(path,file,options={}) {
+          try {
+            const clean=path.split("/").map(encodeURIComponent).join("/");
+            const {body}=await call("/storage/v1/object/"+encodeURIComponent(bucket)+"/"+clean,{
+              method:"POST",
+              headers:{"Content-Type":options.contentType||file.type||"application/octet-stream","x-upsert":options.upsert?"true":"false"},
+              body:file
+            });
+            return {data:body,error:null};
+          } catch(error) { return {data:null,error}; }
+        },
+        async remove(paths) {
+          try {
+            const {body}=await call("/storage/v1/object/"+encodeURIComponent(bucket)+"/delete",{
+              method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefixes:paths})
+            });
+            return {data:body,error:null};
+          } catch(error) { return {data:null,error}; }
+        }
+      };
+    }
+  };
+  return {auth,storage,from:(table)=>new Query(table)};
 }
-// Never keep credentials or tokens in the URL. Query parameters are removed before any auth request.
-const hadPasswordInUrl = Boolean(window.__ctHadCredentialsInUrl);
+</script>
+<script>
 const SUPABASE_URL = "https://fixiaftyvsrwdaxszina.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QUcwKvnauSQMU6gdooWjsg_qVOv-kRu";
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
@@ -291,5 +402,6 @@ window.addEventListener("hashchange",renderRoute);
  if(data.session){session=data.session;try{await loadProfile();showApp();await renderRoute();}catch(error){await supabase.auth.signOut();showLogin();showLoginMessage(error.message,"error");}}
  else showLogin();
 })();
+window.__ctModuleReady = true;
 </script>
 </body></html>

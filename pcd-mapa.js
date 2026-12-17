@@ -161,7 +161,7 @@
     };
     const required = ['route','routeName'];
     const missing = required.filter(function (k) { return c[k] < 0; });
-    if (missing.length) throw new Error('Não encontrei as colunas obrigatórias Número Rota, Placa e Nome Rota no CSV. A priorização agora é por rota, não por placa.');
+    if (missing.length) throw new Error('Não encontrei as colunas obrigatórias Número Rota e Nome Rota. A placa é usada somente para vincular mapas e veículo; a rota continua sendo priorizada mesmo sem placa associada.');
     const out = [];
     rows.slice(1).forEach(function (r, i) {
       const routeValue = clean(r[c.route]);
@@ -555,7 +555,7 @@
       if (result && monthFromDate(result.date) === month) {
         applyMatinalsToResult(result, true);
         publishPriorityToEngine(result);
-        setStatus('Escala oficial atualizada. A priorização mantém matinal N/D até haver vínculo mensal explícito entre rota e turno.','success');
+        setStatus('Escala oficial atualizada. O matinal de cada rota será associado ao veículo atualmente alocado, sem agrupar ou deduplicar rotas pela placa.','success');
       }
     } finally {
       if (passwordInput) passwordInput.value = '';
@@ -868,7 +868,7 @@
     view.className = 'view';
     view.innerHTML =
       '<div class="pcdm-wrap">' +
-        '<header class="pcdm-head"><div><h2 class="pcdm-title">PCD / MAPA</h2><p class="pcdm-sub">Organize os relatórios pela sequência de roteirização. O vínculo é feito por Número Rota, Placa, Mapa e número do veículo.</p></div>' +
+        '<header class="pcdm-head"><div><h2 class="pcdm-title">PCD / MAPA</h2><p class="pcdm-sub">Organize os relatórios pela sequência de roteirização. A prioridade é calculada por rota e seus trechos; placa/frota servem apenas para vínculo operacional com os mapas.</p></div>' +
         '<div class="pcdm-actions"><button class="pcdm-btn" id="pcdmExportPcd" disabled>Exportar PCD.xlsx</button><button class="pcdm-btn main" id="pcdmExportMap" disabled>Exportar MAPA.xlsx</button></div></header>' +
         '<div class="pcdm-uploadgrid">' +
           '<label class="pcdm-upload"><input id="pcdmCsv" type="file" accept=".csv,.txt"><span class="pcdm-fileicon">CSV</span><span class="pcdm-filecopy"><strong>Relatório do roteirizador</strong><small id="pcdmCsvName">Selecione o CSV com a coluna Número Rota</small></span></label>' +

@@ -197,7 +197,7 @@
       // Matinal só entra quando houver um vínculo explícito da escala à rota.
       const matinal = Number(x.routeMatinal || 0);
       const vehicleType = clean(x.vehicleType || field(x, ['Tipo Veículo','Tipo Veiculo','Tipo de veículo','Tipo']).value);
-      const isVan = /\\bvan\\b|furg[aã]o/i.test(vehicleType);
+      const isVan = /van(s)?|furg[aã]o/i.test(vehicleType);
       // Direta = veículo com exatamente uma entrega/parada. Vans não entram nesta exceção.
       const isDirect = deliveryCount === 1 && !isVan;
       const criticalMatch = criticalRecord({route,routeSegments});

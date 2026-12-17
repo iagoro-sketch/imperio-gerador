@@ -61,6 +61,10 @@ export class KpiStore {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Versioned static modules are immutable. Bump ?v= whenever publishing a replacement.
+    const staticCacheControl = url.searchParams.has('v')
+      ? 'public, max-age=31536000, immutable'
+      : 'no-store';
 
     if (url.pathname === '/api/priority-matinals') {
       if (request.method !== 'POST') {
@@ -284,7 +288,7 @@ export default {
       return new Response(statusCardCleanupJs, {
         headers: {
           'content-type': 'application/javascript; charset=utf-8',
-          'cache-control': 'no-store'
+          'cache-control': staticCacheControl
         }
       });
     }
@@ -293,7 +297,7 @@ export default {
       return new Response(dailySessionJs, {
         headers: {
           'content-type': 'application/javascript; charset=utf-8',
-          'cache-control': 'no-store'
+          'cache-control': staticCacheControl
         }
       });
     }
@@ -302,7 +306,7 @@ export default {
       return new Response(prioritizationJs, {
         headers: {
           'content-type': 'application/javascript; charset=utf-8',
-          'cache-control': 'no-store'
+          'cache-control': staticCacheControl
         }
       });
     }
@@ -311,7 +315,7 @@ export default {
       return new Response(pcdMapaJs, {
         headers: {
           'content-type': 'application/javascript; charset=utf-8',
-          'cache-control': 'no-store'
+          'cache-control': staticCacheControl
         }
       });
     }
@@ -320,7 +324,7 @@ export default {
       return new Response(pedidoMinimoJs, {
         headers: {
           'content-type': 'application/javascript; charset=utf-8',
-          'cache-control': 'no-store'
+          'cache-control': staticCacheControl
         }
       });
     }
@@ -354,6 +358,15 @@ export default {
         : shell;
 
       return new Response(html, {
+        status: asset.status,
+        statusText: asset.statusText,
+        headers
+      });
+    }
+    if (asset.ok && url.searchParams.has('v')) {
+      const headers = new Headers(asset.headers);
+      headers.set('cache-control', staticCacheControl);
+      return new Response(asset.body, {
         status: asset.status,
         statusText: asset.statusText,
         headers

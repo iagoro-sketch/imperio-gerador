@@ -87,7 +87,7 @@
     return d.h / 24 + d.m / 1440 + d.s / 86400;
   }
   function parseOperationDate(value) {
-    const numeric = typeof value === 'number' ? value : (/^\\d{5}(?:\\.0+)?$/.test(clean(value)) ? Number(value) : null);
+    const numeric = typeof value === 'number' ? value : (/^\d{5}(?:\.0+)?$/.test(clean(value)) ? Number(value) : null);
     if (numeric != null && Number.isFinite(numeric) && numeric > 20000 && numeric < 80000) {
       const date = new Date(Date.UTC(1899,11,30) + Math.round(numeric) * 86400000);
       return date.toISOString().slice(0,10);
@@ -1300,9 +1300,9 @@
       if (result.pending || result.warnings.length) {
         statusMessages.push('Processamento concluído com ' + result.pending + ' rota(s) pendente(s) de vínculo. Revise os avisos antes de exportar.');
       }
-      if (!scaleFound) {
+      if (!scaleFound && scaleMonth) {
         statusMessages.push('A escala oficial de ' + scaleMonth + ' não está cadastrada; o critério matinal ficará N/D.');
-      } else if (result.matinalUnmatchedCount > 0) {
+      } else if (scaleFound && result.matinalUnmatchedCount > 0) {
         statusMessages.push(result.matinalUnmatchedCount + ' rota(s) sem matinal associado ao veículo atual na escala mensal; o critério ficará N/D nessas rotas.');
       }
       if (statusMessages.length) {

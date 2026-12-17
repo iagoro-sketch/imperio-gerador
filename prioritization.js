@@ -710,7 +710,6 @@
       '<div id="priorityHistoryStatus" class="priority-history-status warn">Histórico D+1: aguardando validação da data da rota.</div>'+
       '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP do dia: aguardando carregamento.</div>'+
       '<div class="alert show warn" style="margin-top:10px">A prioridade comercial foi retirada. O mix é consolidado pelos mapas vinculados a cada rota; não consulta histórico. Sem carga OCP do dia, o critério fica N/D.</div>';
-    const savedMixStatus = window.__DWS_PRIORITY_MIX_STATUS__;
     const savedHistoryStatus = window.__DWS_PRIORITY_HISTORY_STATUS__;
     if (savedHistoryStatus) setHistoryStatus(savedHistoryStatus.message, savedHistoryStatus.tone);
     const savedMixStatus = window.__DWS_PRIORITY_MIX_STATUS__;

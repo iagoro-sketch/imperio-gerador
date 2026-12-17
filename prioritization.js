@@ -552,7 +552,8 @@
     const rows = window.__DWS_PRIORITY_ITEMS__ || [];
     const setText = (id, value) => { const el=document.getElementById(id); if(el)el.textContent=value; };
     setText('prioVehicles', rows.length);
-    const vehicleLabel = document.querySelector('#priority .prioritycards .pmini:first-child span');\n    if (vehicleLabel) vehicleLabel.textContent = 'Rotas priorizadas';
+    const vehicleLabel = document.querySelector('#priority .prioritycards .pmini:first-child span');
+    if (vehicleLabel) vehicleLabel.textContent = 'Rotas priorizadas';
     setText('prioM1', rows.filter(x=>Number(x.matinal)===1).length);
     setText('prioM2', rows.filter(x=>Number(x.matinal)===2).length);
     setText('prioMax', rows.filter(x=>x.critical).length);

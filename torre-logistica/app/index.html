@@ -124,7 +124,7 @@ function createClient(baseUrl, apiKey) {
   try { currentSession = JSON.parse(localStorage.getItem(storageKey) || "null"); } catch (_) {}
   const authHeaders = (token) => ({
     apikey: apiKey,
-    Authorization: "Bearer " + (token || apiKey)
+    Authorization: "Bearer " + (token || SUPABASE_ANON_JWT)
   });
   async function call(path, options = {}, token = currentSession?.access_token) {
     const response = await fetch(baseUrl + path, {
@@ -183,7 +183,7 @@ function createClient(baseUrl, apiKey) {
         const {body}=await call("/auth/v1/token?grant_type=password",{
           method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({email,password})
-        },apiKey);
+        },SUPABASE_ANON_JWT);
         saveSession(body);
         return {data:{user:body.user,session:body},error:null};
       } catch(error) { return {data:{user:null,session:null},error}; }
@@ -237,6 +237,7 @@ function createClient(baseUrl, apiKey) {
 const hadPasswordInUrl = Boolean(window.__ctHadCredentialsInUrl);
 const SUPABASE_URL = "https://fixiaftyvsrwdaxszina.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QUcwKvnauSQMU6gdooWjsg_qVOv-kRu";
+const SUPABASE_ANON_JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZpeGlhZnR5dnNyd2RheHN6aW5hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MjM1OTQsImV4cCI6MjExMzA5OTU5NH0.mDzlKGJFsiSIM-JQYqLI2uDrUKqdrFFJrmxdtOpm5SY";
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const $ = id => document.getElementById(id);
 if (hadPasswordInUrl) {

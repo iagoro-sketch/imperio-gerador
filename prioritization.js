@@ -479,9 +479,9 @@
       const X = window.XLSX;
       const book = X.utils.book_new();
       const ws = X.utils.json_to_sheet(rows);
-      ws['!autofilter'] = {ref:'A1:S' + (rows.length + 1)};
-      ws['!freeze'] = {xSplit:4,ySplit:1};
-      ws['!cols'] = [8,14,10,12,34,16,18,14,16,14,10,18,12,14,20,18,18,18,64].map(wch => ({wch}));
+      ws['!autofilter'] = {ref:'A1:U' + (rows.length + 1)};
+      ws['!freeze'] = {xSplit:3,ySplit:1};
+      ws['!cols'] = [8,14,34,34,26,12,16,18,14,16,14,10,18,12,14,20,18,18,18,64,64].map(wch => ({wch}));
       X.utils.book_append_sheet(book, ws, 'Prioridades');
       const today = localISODate(new Date());
       const logic = [
@@ -497,7 +497,8 @@
         ['Distribuição', 'A pontuação é reduzida quando a carga está concentrada em poucas entregas: 1=60%; 2–3=75%; 4–6=88%; 7–9=95%; 10+=100%.'],
         ['Prioridade comercial', 'Ignorada; não participa do cálculo.'],
         ['Dados ausentes', 'Critérios sem fonte ficam N/D e são excluídos da média, sem pontos inventados.'],
-        ['Sem OCP do dia', 'Mix, SKUs e mapas OCP ficam em branco/N/D; o painel não utiliza dados históricos.'],\n        ['Identidade da rota', 'Cada registro conserva seu nome/trechos e conjunto de mapas. Não existe deduplicação por frota ou placa.'],
+        ['Sem OCP do dia', 'Mix, SKUs e mapas OCP ficam em branco/N/D; o painel não utiliza dados históricos.'],
+        ['Identidade da rota', 'Cada registro conserva seu nome/trechos e conjunto de mapas. Não existe deduplicação por frota ou placa.'],
         ['Score', 'Média ponderada dos critérios disponíveis (0–100), multiplicada pelo fator de distribuição.']
       ];
       const wl = X.utils.aoa_to_sheet(logic);
@@ -550,7 +551,8 @@
     ensurePriorityActions();
     const rows = window.__DWS_PRIORITY_ITEMS__ || [];
     const setText = (id, value) => { const el=document.getElementById(id); if(el)el.textContent=value; };
-    setText('prioVehicles', rows.length);\n    const vehicleLabel = document.querySelector('#priority .prioritycards .pmini:first-child span');\n    if (vehicleLabel) vehicleLabel.textContent = 'Rotas priorizadas';
+    setText('prioVehicles', rows.length);
+    const vehicleLabel = document.querySelector('#priority .prioritycards .pmini:first-child span');\n    if (vehicleLabel) vehicleLabel.textContent = 'Rotas priorizadas';
     setText('prioM1', rows.filter(x=>Number(x.matinal)===1).length);
     setText('prioM2', rows.filter(x=>Number(x.matinal)===2).length);
     setText('prioMax', rows.filter(x=>x.critical).length);

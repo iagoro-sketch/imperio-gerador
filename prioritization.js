@@ -198,11 +198,15 @@
       const matinal = Number(x.routeMatinal || 0);
       const vehicleType = clean(x.vehicleType || field(x, ['Tipo Veículo','Tipo Veiculo','Tipo de veículo','Tipo']).value);
       const isVan = /van(s)?|furg[aã]o/i.test(vehicleType);
-      // Direta = veículo com exatamente uma entrega/parada. Vans não entram nesta exceção.
-      const isDirect = deliveryCount === 1 && !isVan;
+      const routeForType = norm([route, ...(routeSegments || []), x.routeLabel || ''].join(' '));
+      const isRetira = /(^|\\s)retira(s)?(\\s|$)/.test(routeForType);
+      // A classificação operacional tem precedência sobre volume, score ou criticidade.
+      // Grupo 0: caminhões; 1: vans; 2: diretas; 3: retiras.
+      const isDirect = deliveryCount === 1 && !isVan && !isRetira;
+      const priorityGroup = isRetira ? 3 : isDirect ? 2 : isVan ? 1 : 0;
       const criticalMatch = criticalRecord({route,routeSegments});
-      // A regra de direta prevalece inclusive sobre uma rota crítica oficial.
-      const critical = isDirect ? null : criticalMatch;
+      // Diretas e retiras não concorrem com as rotas normais, ainda que críticas.
+      const critical = (isDirect || isRetira) ? null : criticalMatch;
       const metrics = {
         deliveries: scoreDeliveries(deliveryCount),
         mix: scoreMix(mix.value, mix.name),
@@ -220,11 +224,13 @@
       }
       const baseScore = weightUsed ? Math.round(weighted / weightUsed * 100) : 0;
       const factor = concentrationFactor(deliveryCount);
-      const score = isDirect ? 0 : Math.round(baseScore * factor);
-      const tier = isDirect ? 9 : critical ? 1 : 3;
+      const score = (isDirect || isRetira) ? 0 : Math.round(baseScore * factor);
+      const tier = (isDirect || isRetira) ? 9 : critical ? 1 : 3;
       const priority = (tier === 1 ? 1000 : 0) + score;
       const reasons = [];
-      if (isDirect) {
+      if (isRetira) {
+        reasons.push('RETIRA: não é carregada pelo turno C; fica após as diretas.');
+      } else if (isDirect) {
         reasons.push('DIRETA: apenas 1 entrega/parada; fora da prioridade de carregamento.');
       } else {
         if (critical) reasons.push('Rota crítica oficial: ' + critical.route);
@@ -254,6 +260,8 @@
         vehicleType,
         isVan,
         isDirect,
+        isRetira,
+        priorityGroup,
         plate:plateValue || x.plate,
         volume,km,arrival,deliveryCount,mapCount,ocpBoxes,
         mixPct:mix.value == null ? null : num(mix.value),
@@ -264,7 +272,8 @@
         criticalRoute:critical ? critical.route : '',
         criticalDriver:'',
         priorityTier:tier,
-        priorityClass:isDirect ? 'DIRETA' : tier === 1 ? 'CRÍTICA' : 'NORMAL',
+        priorityGroup,
+        priorityClass:isRetira ? 'RETIRA' : isDirect ? 'DIRETA' : isVan ? (tier === 1 ? 'VAN CRÍTICA' : 'VAN') : tier === 1 ? 'CRÍTICA' : 'CAMINHÃO',
         score,baseScore,concentrationFactor:factor,priority,
         coveragePct:Math.round(weightUsed),
         reason:reasons.length ? reasons.join(' · ') : 'Critérios disponíveis da rota',
@@ -284,6 +293,7 @@
     });
     // Não agrupar por frota ou placa: cada rota conserva sua própria prioridade.
     return list.sort((a,b) =>
+      a.priorityGroup - b.priorityGroup ||
       a.priorityTier - b.priorityTier ||
       b.score - a.score ||
       clean(a.route).localeCompare(clean(b.route),'pt-BR') ||
@@ -371,6 +381,11 @@
     return /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(value) ? value : localISODate(new Date());
   }
 
+  function priorityGroupLabel(row) {
+    const group = Number(row && row.priorityGroup);
+    return group === 0 ? 'CAMINHÕES' : group === 1 ? 'VANS' : group === 2 ? 'DIRETAS' : group === 3 ? 'RETIRAS' : 'N/D';
+  }
+
 
   function setHistoryStatus(message, tone='warn') {
     window.__DWS_PRIORITY_HISTORY_STATUS__ = {message, tone};
@@ -402,9 +417,10 @@
     const priorities = (window.__DWS_PRIORITY_ITEMS__ || []).map(function (row) {
       return {
         route:row.route,routeName:row.routeName,routeSegments:row.routeSegments,routeKey:row.routeKey,
-        mapIds:row.mapIds,vehicle:row.vehicle,plate:row.plate,driver:row.driver,
+        mapIds:row.mapIds,vehicle:row.vehicle,vehicleType:row.vehicleType,plate:row.plate,driver:row.driver,
         score:row.score,baseScore:row.baseScore,priority:row.priority,priorityTier:row.priorityTier,
-        priorityClass:row.priorityClass,critical:row.critical,criticalRoute:row.criticalRoute,
+        priorityGroup:row.priorityGroup,priorityClass:row.priorityClass,critical:row.critical,
+        isVan:row.isVan,isDirect:row.isDirect,isRetira:row.isRetira,criticalRoute:row.criticalRoute,
         deliveryCount:row.deliveryCount,mapCount:row.mapCount,mixSkuCount:row.mixSkuCount,
         mixPct:row.mixPct,ocpBoxes:row.ocpBoxes,volume:row.volume,km:row.km,arrival:row.arrival,
         matinal:row.matinal,metrics:row.metrics,coveragePct:row.coveragePct,reason:row.reason,
@@ -623,6 +639,7 @@
   function priorityExportRows() {
     return (window.__DWS_PRIORITY_ITEMS__ || []).map((x,i) => ({
       'Ordem': i + 1,
+      'Grupo de carregamento': priorityGroupLabel(x),
       'Classe': x.priorityClass || 'NORMAL',
       'Rota / trechos': x.route || '',
       'Trechos identificados': (x.routeSegments || []).join(' / '),
@@ -695,7 +712,7 @@
     if (!rows.length) { alert('Carregue a Matriz / PCD antes de imprimir.'); return; }
     const printWindow = window.open('', '_blank');
     if (!printWindow) { alert('Permita pop-ups para imprimir a priorização.'); return; }
-    const headers = ['Ordem','Classe','Rota / trechos','Mapas vinculados','Frota','Placa','Tipo de veículo','Entregas / Paradas (PCD)','SKUs distintos do dia','Volume PCD','KM','Previsão de chegada','Matinal','Pontuação final','Motivo'];
+    const headers = ['Ordem','Grupo de carregamento','Classe','Rota / trechos','Mapas vinculados','Frota','Placa','Tipo de veículo','Entregas / Paradas (PCD)','SKUs distintos do dia','Volume PCD','KM','Previsão de chegada','Matinal','Pontuação final','Motivo'];
     const esc = value => escapeHtml(value == null ? '' : value);
     const table = '<table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
       rows.map(row => '<tr>' + headers.map(h => {
@@ -831,55 +848,73 @@
       board.insertAdjacentElement('afterend', intelligence);
     }
 
-    const half = Math.ceil(rows.length / 2);
-    const left = rows.slice(0, half);
-    const right = rows.slice(half);
-    const renderTable = (list, offset) => {
-      const label = list.length
-        ? 'POSIÇÕES ' + String(offset + 1).padStart(2,'0') + '–' + String(offset + list.length).padStart(2,'0')
-        : 'SEM REGISTROS';
-      const body = list.map((x,index) => {
-        const badge = x.isDirect
-          ? '<span class="priority-class direct">DIRETA</span>'
-          : x.priorityClass === 'CRÍTICA'
-            ? '<span class="priority-class critical">CRÍTICA</span>'
-            : '<span class="priority-class normal">NORMAL</span>';
-        const details = [x.reason || '',x.scoreDetails || '',(x.routeSegments || []).join(' / '),(x.mapIds || []).join(', ')].filter(Boolean).join(' · ');
-        const fmt = value => value == null || value === '' ? '—' : String(value);
-        const vol = x.volume == null ? '—' : Number(x.volume).toLocaleString('pt-BR',{maximumFractionDigits:1});
-        const km = x.km == null ? '—' : Number(x.km).toLocaleString('pt-BR',{maximumFractionDigits:1});
-        const sku = x.mixSkuCount == null ? 'N/D' : String(x.mixSkuCount);
-        const matinal = Number(x.matinal)===1?'1º':Number(x.matinal)===2?'2º':Number(x.matinal)===3?'Demais':'—';
-        const rank = offset + index + 1;
-        return '<tr class="priority-row ' + (x.isDirect?'direct':x.critical?'critical':'normal') + '" title="' + escapeHtml(details) + '">' +
-          '<td class="p-rank">' + rank + '</td><td>' + badge + '</td>' +
-          '<td class="p-fleet">' + escapeHtml(fmt(x.vehicle)) + '</td>' +
-          '<td class="p-plate">' + escapeHtml(fmt(x.plate)) + '</td>' +
-          '<td class="p-route" title="' + escapeHtml(x.route || '') + '">' + escapeHtml(x.route || '—') + '</td>' +
-          '<td class="num">' + vol + '</td>' +
-          '<td class="num p-stops">' + escapeHtml(fmt(x.deliveryCount)) + '</td>' +
-          '<td class="num">' + escapeHtml(fmt(x.mapCount)) + '</td>' +
-          '<td class="num">' + escapeHtml(sku) + '</td>' +
-          '<td class="num">' + km + '</td>' +
-          '<td>' + escapeHtml(fmt(x.arrival)) + '</td>' +
-          '<td>' + matinal + '</td>' +
-          '<td class="num p-score">' + Number(x.score || 0) + '</td></tr>';
-      }).join('');
-      return '<div class="priority-compact-card"><div class="priority-compact-card-head"><b>' + label + '</b><span>' + list.length + ' rotas</span></div>' +
-        '<table class="priority-compact-table"><colgroup><col style="width:4%"><col style="width:9%"><col style="width:6%"><col style="width:8%"><col style="width:19%"><col style="width:7%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:5%"></colgroup>' +
-        '<thead><tr><th>#</th><th>Classe</th><th>Frota</th><th>Placa</th><th>Rota</th><th>Vol.</th><th>Ent.</th><th>Map.</th><th>SKUs</th><th>KM</th><th>Cheg.</th><th>Mat.</th><th>Pts.</th></tr></thead><tbody>' +
-        (body || '<tr><td colspan="13" class="p-empty">Carregue a Matriz / PCD.</td></tr>') +
-        '</tbody></table></div>';
-    };
+    const groupLabels = ['CAMINHÕES','VANS','DIRETAS','RETIRAS'];
+    const groupCounts = [0,0,0,0];
+    rows.forEach(row => {
+      const group = Number(row.priorityGroup);
+      if (group >= 0 && group <= 3) groupCounts[group]++;
+    });
 
-    board.innerHTML = renderTable(left,0) + renderTable(right,half);
+    let previousGroup = -1;
+    const body = rows.map((x,index) => {
+      const group = Number(x.priorityGroup);
+      const groupLabel = groupLabels[group] || 'OUTROS';
+      const groupHeader = group !== previousGroup
+        ? '<tr class="p-group-divider"><td colspan="13">' + groupLabel +
+          '<span>' + (groupCounts[group] || 0) + ' veículos</span></td></tr>'
+        : '';
+      previousGroup = group;
+
+      const badge = x.isRetira
+        ? '<span class="priority-class retira">RETIRA</span>'
+        : x.isDirect
+          ? '<span class="priority-class direct">DIRETA</span>'
+          : x.isVan
+            ? '<span class="priority-class van">' + (x.critical ? 'VAN · CRÍTICA' : 'VAN') + '</span>'
+            : x.critical
+              ? '<span class="priority-class critical">CRÍTICA</span>'
+              : '<span class="priority-class truck">CAMINHÃO</span>';
+      const details = [x.reason || '',x.scoreDetails || '',(x.routeSegments || []).join(' / '),(x.mapIds || []).join(', ')].filter(Boolean).join(' · ');
+      const fmt = value => value == null || value === '' ? '—' : String(value);
+      const vol = x.volume == null ? '—' : Number(x.volume).toLocaleString('pt-BR',{maximumFractionDigits:1});
+      const km = x.km == null ? '—' : Number(x.km).toLocaleString('pt-BR',{maximumFractionDigits:1});
+      const sku = x.mixSkuCount == null ? 'N/D' : String(x.mixSkuCount);
+      const matinal = Number(x.matinal)===1?'1º':Number(x.matinal)===2?'2º':Number(x.matinal)===3?'Demais':'—';
+      const rowClass = x.isRetira ? 'retira' : x.isDirect ? 'direct' : x.isVan ? 'van' : x.critical ? 'critical' : 'normal';
+      return groupHeader + '<tr class="priority-row ' + rowClass + '" title="' + escapeHtml(details) + '">' +
+        '<td class="p-rank">' + (index+1) + '</td><td>' + badge + '</td>' +
+        '<td class="p-fleet">' + escapeHtml(fmt(x.vehicle)) + '</td>' +
+        '<td class="p-plate">' + escapeHtml(fmt(x.plate)) + '</td>' +
+        '<td class="p-route" title="' + escapeHtml(x.route || '') + '">' + escapeHtml(x.route || '—') + '</td>' +
+        '<td class="num">' + vol + '</td>' +
+        '<td class="num p-stops">' + escapeHtml(fmt(x.deliveryCount)) + '</td>' +
+        '<td class="num">' + escapeHtml(fmt(x.mapCount)) + '</td>' +
+        '<td class="num">' + escapeHtml(sku) + '</td>' +
+        '<td class="num">' + km + '</td>' +
+        '<td>' + escapeHtml(fmt(x.arrival)) + '</td>' +
+        '<td>' + matinal + '</td>' +
+        '<td class="num p-score">' + Number(x.score || 0) + '</td></tr>';
+    }).join('');
+
+    board.innerHTML =
+      '<div class="priority-compact-card">' +
+        '<div class="priority-compact-card-head"><b>MATRIZ DE CARREGAMENTO</b><span>' + rows.length + ' veículos · sequência operacional</span></div>' +
+        '<div class="priority-compact-scroll">' +
+          '<table class="priority-compact-table">' +
+            '<colgroup><col style="width:3%"><col style="width:10%"><col style="width:5%"><col style="width:8%"><col style="width:22%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:5%"></colgroup>' +
+            '<thead><tr><th>#</th><th>Grupo</th><th>Frota</th><th>Placa</th><th>Rota</th><th>Vol.</th><th>Ent.</th><th>Map.</th><th>SKUs</th><th>KM</th><th>Cheg.</th><th>Mat.</th><th>Pts.</th></tr></thead>' +
+            '<tbody>' + (body || '<tr><td colspan="13" class="p-empty">Carregue a Matriz / PCD.</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>';
 
     const context = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
     const operationDate = formatDateBR(context.operationDate) || new Date().toLocaleDateString('pt-BR');
     intelligence.innerHTML =
       '<div class="pci-heading"><b>Inteligência de carregamento</b><div class="priority-legend">' +
-        '<span class="priority-class critical">CRÍTICA</span><span class="priority-class normal">NORMAL</span><span class="priority-class direct">DIRETA</span></div></div>' +
-      '<p class="pci-summary"><b>' + operationDate + '</b> · Entregas/paradas vêm do PCD; mapas são exibidos separadamente. Veículos com 1 parada são DIRETA e ficam fora da prioridade, exceto vans. As demais rotas consideram criticidade oficial, entregas (30%), mix OCP (25%), volume (20%), KM (10%), chegada (10%) e matinal (5%).</p>' +
+        '<span class="priority-class truck">CAMINHÃO</span><span class="priority-class van">VAN</span>' +
+        '<span class="priority-class direct">DIRETA</span><span class="priority-class retira">RETIRA</span></div></div>' +
+      '<p class="pci-summary"><b>' + operationDate + '</b> · Ordem fixa: caminhões, vans, diretas e retiras. Caminhões e vans mantêm a classificação operacional dentro de seus grupos; diretas não são prioridade e retiras não são carregadas pelo turno C.</p>' +
       '<div class="pci-status"><div id="priorityHistoryStatus" class="priority-history-status warn">Histórico D+1: aguardando validação da data.</div>' +
       '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP: aguardando consulta para a operação selecionada.</div></div>';
 
@@ -898,12 +933,15 @@
   const style = document.createElement('style');
   style.id = 'dwsPriorityEngineStyles';
   style.textContent = [
-    '#priority table{min-width:1060px}',
-    '#priority .tablewrap{overflow:auto}',
+    '#priority table{min-width:0}',
+    '#priority .tablewrap{overflow:hidden}',
     '#priority .priority-row.critical{background:rgba(190,55,55,.10)}',
-    '#priority .priority-class{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:.03em;white-space:nowrap}',
+    '#priority .priority-class{display:inline-flex;align-items:center;justify-content:center;padding:3px 6px;border-radius:999px;font-size:8px;font-weight:800;letter-spacing:0;white-space:nowrap}',
     '#priority .priority-class.critical{background:rgba(215,70,70,.2);color:#ff9d9d;border:1px solid rgba(255,125,125,.35)}',
-    '#priority .priority-class.normal{background:rgba(84,130,175,.14);color:#acc7e3;border:1px solid rgba(132,167,202,.24)}',
+    '#priority .priority-class.truck{background:rgba(84,130,175,.14);color:#acc7e3;border:1px solid rgba(132,167,202,.24)}',
+    '#priority .priority-class.van{background:rgba(48,133,153,.16);color:#91d6e4;border:1px solid rgba(93,178,198,.32)}',
+    '#priority .priority-class.direct{background:rgba(135,151,169,.16);color:#c0cbd6;border:1px solid rgba(160,177,193,.30)}',
+    '#priority .priority-class.retira{background:rgba(153,112,65,.18);color:#e7c18e;border:1px solid rgba(192,144,87,.32)}',
     '#priority .priority-coverage,#priority .priority-details{display:block;font-size:9px;color:#94abc2;line-height:1.45;margin-top:3px;max-width:380px;white-space:normal}',
     '#priority .priority-history-status{font-size:10px;line-height:1.5;margin-top:10px;padding:8px 10px;border-radius:7px;background:rgba(110,140,170,.10);color:#a9bfd5}',
     '#priority .priority-history-status.ok{background:rgba(46,160,120,.12);color:#8fe0c0}',
@@ -914,7 +952,7 @@
     '#priority .priority-mix-status.ok{background:rgba(46,160,120,.12);color:#8fe0c0}',
     '#priority .priority-mix-status.warn{background:rgba(190,145,60,.12);color:#e3c68b}',
     '#priority .priority-mix-status.loading{background:rgba(90,130,190,.12);color:#a8c8ec}',
-    '#priority .priority-legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:10px;color:#9bb1c8}',
+    '#priority .priority-legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:0;font-size:9px;color:#9bb1c8}',
     '#priority .priority-actions{display:flex;justify-content:flex-end;gap:8px;margin:10px 0 14px}',
     '#priority .priority-actions button{border:1px solid #31516d;background:#10283d;color:#dceaf7;border-radius:8px;padding:8px 12px;font-size:11px;font-weight:700;cursor:pointer}',
     '#priority .priority-actions button:last-child{background:#d6e8f8;color:#10263b;border-color:#d6e8f8}',
@@ -924,30 +962,34 @@
     '#priority .sectiontitle{flex:0 0 auto;margin-bottom:2px}',
     '#priority .prioritycards{flex:0 0 auto;margin-bottom:0}',
     '#priority .priority-actions{flex:0 0 auto;margin:0 0 2px;padding:0}',
-    '#priorityCompactBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;flex:1 1 auto;min-height:0;overflow:hidden}',
-    '#priority .priority-compact-card{min-width:0;overflow:hidden;border:1px solid #27435f;border-radius:11px;background:#0a1a2b;padding:7px}',
-    '#priority .priority-compact-card-head{display:flex;justify-content:space-between;align-items:center;margin:0 2px 5px;color:#dceafa;font-size:9px;letter-spacing:.04em}',
-    '#priority .priority-compact-card-head span{color:#839bb3;font-size:8px}',
-    '#priority .priority-compact-table{width:100%;min-width:0!important;table-layout:fixed;border-collapse:collapse}',
-    '#priority .priority-compact-table th{padding:5px 3px;background:#16314d;color:#cbdced;text-align:left;font-size:8px;white-space:nowrap}',
-    '#priority .priority-compact-table td{padding:3px 2px;border-bottom:1px solid rgba(49,77,105,.44);font-size:8px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#priorityCompactBoard{display:flex;flex:1 1 auto;min-height:0;overflow:hidden}',
+    '#priority .priority-compact-card{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:1px solid #27435f;border-radius:11px;background:#0a1a2b;padding:7px}',
+    '#priority .priority-compact-card-head{display:flex;flex:0 0 auto;justify-content:space-between;align-items:center;margin:0 2px 6px;color:#dceafa;font-size:10px;letter-spacing:.035em}',
+    '#priority .priority-compact-card-head span{color:#839bb3;font-size:9px}',
+    '#priority .priority-compact-scroll{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}',
+    '#priority .priority-compact-table{width:100%;min-width:0!important;max-width:100%;table-layout:fixed;border-collapse:collapse}',
+    '#priority .priority-compact-table thead{position:sticky;top:0;z-index:2}',
+    '#priority .priority-compact-table th{padding:7px 4px;background:#16314d;color:#cbdced;text-align:left;font-size:9px;white-space:nowrap}',
+    '#priority .priority-compact-table td{padding:5px 4px;border-bottom:1px solid rgba(49,77,105,.44);font-size:9px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '#priority .priority-compact-table td.num,#priority .priority-compact-table th.num{text-align:right}',
     '#priority .priority-compact-table .p-route{font-weight:700;color:#eef5ff}',
     '#priority .priority-compact-table .p-score{font-weight:900;color:#9fe4d3}',
     '#priority .priority-compact-table .p-rank{color:#8ea9c4;font-weight:800}',
-    '#priority .priority-compact-table .priority-class{font-size:7px;padding:2px 4px;letter-spacing:0}',
+    '#priority .priority-compact-table .priority-class{font-size:8px;padding:3px 5px}',
     '#priority .priority-row.direct{background:rgba(135,151,169,.10);color:#aebdcb}',
-    '#priority .priority-class.direct{background:rgba(135,151,169,.16);color:#c0cbd6;border:1px solid rgba(160,177,193,.30)}',
-    '#priority .priority-row.critical{background:rgba(190,55,55,.10)}',
-    '#priority .priority-compact-intelligence{display:grid;grid-template-columns:155px minmax(250px,1fr) minmax(340px,1.1fr);gap:12px;align-items:center;flex:0 0 auto;border:1px solid rgba(54,83,110,.55);background:rgba(10,27,44,.75);border-radius:10px;padding:6px 9px;min-height:48px}',
+    '#priority .priority-row.retira{background:rgba(153,112,65,.10);color:#d4c0a5}',
+    '#priority .priority-row.van{background:rgba(48,133,153,.045)}',
+    '#priority .p-group-divider td{padding:6px 7px;background:#102942;color:#a9c9df;border-top:1px solid #31516d;font-size:9px;font-weight:900;letter-spacing:.08em}',
+    '#priority .p-group-divider span{float:right;color:#8199b0;font-size:8px;font-weight:600;letter-spacing:0}',
+    '#priority .priority-compact-intelligence{display:grid;grid-template-columns:190px minmax(250px,1fr) minmax(340px,1.1fr);gap:12px;align-items:center;flex:0 0 auto;border:1px solid rgba(54,83,110,.55);background:rgba(10,27,44,.75);border-radius:10px;padding:6px 9px;min-height:48px}',
     '#priority .pci-heading{display:flex;flex-direction:column;gap:5px;font-size:10px;color:#dceafa}',
     '#priority .pci-heading .priority-legend{margin:0;gap:4px}',
     '#priority .pci-summary{margin:0;font-size:8.5px;line-height:1.35;color:#9bb0c4}',
     '#priority .pci-status{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0}',
     '#priority .pci-status .priority-history-status,#priority .pci-status .priority-mix-status{margin:0;padding:5px 7px;font-size:8px;line-height:1.25;max-height:44px;overflow:hidden}',
     '#priority .twocol{display:none!important}',
-    '@media(max-height:800px){#priority{height:calc(100vh - 138px);min-height:500px}#priority .priority-compact-table td{padding:2px 2px;font-size:7.6px}#priority .priority-compact-intelligence{padding:5px 8px;min-height:42px}}',
-    '@media(max-width:1120px){#priority{height:auto;min-height:0;overflow:visible}#priorityCompactBoard{grid-template-columns:1fr;flex:none}#priority .priority-compact-card{overflow-x:auto}#priority .priority-compact-table{min-width:700px!important}#priority .priority-compact-intelligence{grid-template-columns:1fr;gap:8px}}',
+    '@media(max-height:800px){#priority{height:calc(100vh - 138px);min-height:500px}#priority .priority-compact-table td{padding:4px 3px;font-size:8.5px}#priority .priority-compact-intelligence{padding:5px 8px;min-height:42px}}',
+    '@media(max-width:1120px){#priority{height:auto;min-height:0;overflow:visible}#priorityCompactBoard{min-height:440px}#priority .priority-compact-intelligence{grid-template-columns:1fr;gap:8px}}',
   ].join('');
   document.head.appendChild(style);
 

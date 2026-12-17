@@ -9,6 +9,10 @@ const commonHeaders = {
 };
 async function handle(request) {
   const url = new URL(request.url);
+  // Server-side redirect strips all query data before serving any HTML; credentials must never live in a URL.
+  if (url.search) {
+    return new Response(null, { status: 302, headers: { Location: url.origin + url.pathname, "Cache-Control": "no-store" } });
+  }
   if (url.pathname === "/favicon.svg") return new Response(FAVICON_SVG, { headers: { ...commonHeaders, "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
   if (url.pathname === "/logo.svg") return new Response(LOGO_SVG, { headers: { ...commonHeaders, "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
   if (url.pathname === "/" || url.pathname === "/index.html") return new Response(INDEX_HTML, { headers: { ...commonHeaders, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });

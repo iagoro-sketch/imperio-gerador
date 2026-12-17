@@ -1220,7 +1220,7 @@
       pendingCount:data.pending || 0,
       warnings:Array.isArray(data.warnings) ? data.warnings : [],
       routes:(data.rows || []).map(function (r) {
-        return {routeNumber:r.routeNumber,routeLabel:r.routeLabel,routeName:r.routeName,routeSegments:r.routeSegments,routeKey:r.routeKey,vehicle:r.vehicle,plate:r.plate,driver:r.driver,duration:r.duration,arrival:r.arrival,km:r.km,volume:r.volume,deliveries:r.deliveries,mapIds:r.mapIds,matinal:r.matinal,matinalShift:r.matinalShift,warnings:r.warnings,maps:r.maps};
+        return {routeNumber:r.routeNumber,routeLabel:r.routeLabel,routeName:r.routeName,routeSegments:r.routeSegments,routeKey:r.routeKey,vehicle:r.vehicle,vehicleType:r.vehicleType,plate:r.plate,driver:r.driver,duration:r.duration,arrival:r.arrival,km:r.km,volume:r.volume,deliveries:r.deliveries,mapIds:r.mapIds,matinal:r.matinal,matinalShift:r.matinalShift,warnings:r.warnings,maps:r.maps};
       }),
       mapRows:Array.isArray(data.mapRows) ? data.mapRows : [],
       extraMaps:Array.isArray(data.extraMaps) ? data.extraMaps : []

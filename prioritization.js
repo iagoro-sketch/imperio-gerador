@@ -45,7 +45,7 @@
   function routeIdentity(row, index) {
     if (clean(row.routeKey)) return clean(row.routeKey);
     const segments = (Array.isArray(row.routeSegments) ? row.routeSegments : splitRouteNames(row.route || row.routeName))
-      .map(canonicalRoute).filter(Boolean).sort();
+      .map(canonicalRoute).filter(Boolean);
     const maps = (Array.isArray(row.mapIds) ? row.mapIds : Array.isArray(row.maps) ? row.maps.map(x => x && (x.map || x.map_id)) : [])
       .map(mapKey).filter(Boolean).sort();
     const base = segments.join(' / ') || norm(row.route || row.routeName || '');

@@ -121,6 +121,65 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/priority-history') {
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ ok: false, error: 'Método não permitido' }), {
+          status: 405,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      const origin = request.headers.get('Origin');
+      const fetchSite = request.headers.get('Sec-Fetch-Site');
+      if (origin !== url.origin || (fetchSite && fetchSite !== 'same-origin')) {
+        return new Response(JSON.stringify({ ok: false, error: 'Origem não autorizada' }), {
+          status: 403,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      const secret = env.ROTEIRIZADOR_PRIORITY_TOKEN;
+      if (!secret) {
+        return new Response(JSON.stringify({ ok: false, error: 'Integração do histórico diário indisponível' }), {
+          status: 503,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      let payload;
+      try { payload = await request.json(); }
+      catch {
+        return new Response(JSON.stringify({ ok: false, error: 'JSON inválido' }), {
+          status: 400,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      if (!payload || payload.action !== 'save_daily_snapshot') {
+        return new Response(JSON.stringify({ ok: false, error: 'Ação de histórico inválida' }), {
+          status: 400,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+      try {
+        const upstream = await fetch('https://wzawtpadchtnvtclyghm.supabase.co/functions/v1/priority-api', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-roteirizador-token': secret
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await upstream.json().catch(() => ({}));
+        return new Response(JSON.stringify(data), {
+          status: upstream.status || 502,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      } catch (error) {
+        console.error('priority daily history proxy', error);
+        return new Response(JSON.stringify({ ok: false, error: 'Não foi possível salvar o histórico da rota' }), {
+          status: 502,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+        });
+      }
+    }
+
     if (url.pathname === '/api/priority-mix') {
       if (request.method !== 'POST') {
         return new Response(JSON.stringify({ error: 'Método não permitido' }), {

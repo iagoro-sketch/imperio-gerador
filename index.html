@@ -16,7 +16,7 @@ html,body{height:100%;margin:0;background:#061320;color:#eaf2fb;font-family:Sego
 <script>
 (async()=>{
  try{
-  const r=await fetch('./app-v34.b64?v=35-10-35',{cache:'no-store'});
+  const r=await fetch('./app-v34.b64?v=35-10-35',{cache:'default'});
   if(!r.ok)throw new Error('Arquivo do sistema não encontrado.');
   const b64=(await r.text()).replace(/\s+/g,'');
   const bin=atob(b64),bytes=new Uint8Array(bin.length);

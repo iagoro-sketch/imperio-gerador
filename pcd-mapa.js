@@ -57,7 +57,7 @@
       });
   }
   function routeIdentity(routeName, maps, sourceRow) {
-    const parts = splitRouteNames(routeName).map(norm).sort();
+    const parts = splitRouteNames(routeName).map(norm);
     const ids = (maps || []).map(function (x) { return clean(x.map || x.map_id).replace(/\D/g,''); }).filter(Boolean).sort();
     return parts.join(' / ') + (ids.length ? ' :: MAP ' + ids.join(',') : ' :: ROW ' + String(sourceRow || 'N/D'));
   }
@@ -696,11 +696,11 @@
       list.sort(function (a,b) { return Number(a.map) - Number(b.map); });
     });
     const routeCountByPlate = new Map();
-    routes.forEach(function (r) { routeCountByPlate.set(r.plate,(routeCountByPlate.get(r.plate)||0)+1); });
+    routes.forEach(function (r) { if (r.plate) routeCountByPlate.set(r.plate,(routeCountByPlate.get(r.plate)||0)+1); });
     const routePlates = new Set(routes.map(function (r) { return r.plate; }).filter(Boolean));
     const rows = routes.map(function (r) {
       const allMaps = mapByPlate.get(r.plate) || [];
-      const ambiguousPlate = (routeCountByPlate.get(r.plate) || 0) > 1;
+      const ambiguousPlate = !!r.plate && (routeCountByPlate.get(r.plate) || 0) > 1;
       // Se a mesma placa aparece em várias linhas de rota, não replica os mapas
       // em todas elas: isso duplicaria entregas e mix. O vínculo fica pendente.
       const maps = ambiguousPlate ? [] : allMaps;

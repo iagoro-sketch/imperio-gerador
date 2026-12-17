@@ -526,7 +526,27 @@
       window.__DWS_PRIORITY_ITEMS__ = balanced;
       window.__DWS_PRIORITY_SOURCE__ = (source || 'Matriz / PCD') + ' + Mix OCP do dia';
       if (!mixByMap.size) {
-        setMixStatus('Sem mapas OCP para ' + today + '. Mix e mapas ficam N/D; nenhum histórico será usado.', 'warn');
+        const status = payload.ocpStatus || {};
+        const brDate = value => /^20\\d{2}-\\d{2}-\\d{2}$/.test(String(value || ''))
+          ? String(value).slice(8,10) + '/' + String(value).slice(5,7) + '/' + String(value).slice(0,4)
+          : '';
+        const messages = ['Sem linhas OCP para a operação de ' + brDate(today) + '.'];
+        if (status.inventoryDate) {
+          messages.push('Inventário MAPAS: ' + brDate(status.inventoryDate) + ' · ' +
+            (Number(status.inventoryMapCount) || 0) + ' mapas.');
+        }
+        if (status.reconciliationStatus) {
+          messages.push('Conciliação: ' + status.reconciliationStatus + ' · ' +
+            (Number(status.matchedMaps) || 0) + '/' + (Number(status.plannedMaps) || 0) + ' mapas.');
+        }
+        if (status.lastSkuImportFile) {
+          messages.push('Última importação de linhas OCP: ' + status.lastSkuImportFile +
+            (status.lastSkuImportCompletedAt ? ' (' + brDate(String(status.lastSkuImportCompletedAt).slice(0,10)) + ')' : '') + '.');
+        } else {
+          messages.push('Nenhuma importação concluída de linhas OCP foi localizada.');
+        }
+        messages.push('Mix/SKUs ficam N/D; não será usado histórico.');
+        setMixStatus(messages.join(' '), 'warn');
       } else {
         const matched = enriched.filter(x => x.mixSource === 'OCP por mapa').length;
         setMixStatus('Mix diário por mapa atualizado: ' + mixByMap.size + ' mapas OCP; ' + matched + ' rotas com correspondência na priorização de ' + today + '.', 'ok');
@@ -615,32 +635,37 @@
       const X = window.XLSX;
       const book = X.utils.book_new();
       const ws = X.utils.json_to_sheet(rows);
-      ws['!autofilter'] = {ref:'A1:U' + (rows.length + 1)};
+      const lastColumn = X.utils.encode_col(Object.keys(rows[0] || {}).length - 1);
+      ws['!autofilter'] = {ref:'A1:' + lastColumn + (rows.length + 1)};
       ws['!freeze'] = {xSplit:3,ySplit:1};
-      ws['!cols'] = [8,14,34,34,26,12,16,18,14,16,14,10,18,12,14,20,18,18,18,64,64].map(wch => ({wch}));
-      X.utils.book_append_sheet(book, ws, 'Prioridades');
+      ws['!cols'] = [8,14,34,34,26,12,16,18,14,16,14,10,18,12,14,20,18,18,18,64,64,64,64].map(wch => ({wch}));
       const today = localISODate(new Date());
+      const dateBR = today.split('-').reverse().join('/');
+      const dateFile = today.split('-').reverse().join('.');
+      book.Props = {Title:'MATRIZ DE PRIORIZAÇÃO',Subject:'Matriz de priorização de carregamento',Author:'Painel Roteirizador'};
+      X.utils.book_append_sheet(book, ws, 'Matriz de Priorização');
       const logic = [
         ['INTELIGÊNCIA DE PRIORIZAÇÃO POR ROTA', 'REGRA'],
-        ['Data-base do mix', today + ' (somente carga do dia; sem histórico)'],
-        ['Rotas críticas', 'A criticidade é reconhecida pelos nomes/trechos da rota, independentemente da placa ou frota que a execute. Cada trecho separado por / ou _ é comparado.'],
-        ['Entregas / mapas', '30% · 1 entrega=1 ponto; 2–3=2; 4–6=3; 7–9=4; 10 ou mais=5.'],
-        ['Mix do dia', '25% · SKUs distintos por mapa/rota na carga de hoje, comparados com a maior variedade do dia.'],
+        ['Data da matriz', dateBR],
+        ['Rotas críticas', 'A criticidade é reconhecida pelos nomes/trechos da rota, independentemente da placa ou frota alocada. A regra de DIRETA prevalece sobre a criticidade.'],
+        ['Entregas / paradas (PCD)', '30% · A contagem oficial vem da coluna Quantidade Entregas do PCD. A quantidade de mapas é exibida separadamente e não substitui as paradas.'],
+        ['DIRETA', 'Veículo com exatamente 1 entrega/parada não é prioridade de carregamento, independentemente de rota ou volume. Vans são exceção e permanecem na classificação normal.'],
+        ['Mix do dia', '25% · SKUs distintos por mapa/rota na operação selecionada, usando somente linhas OCP importadas para a data, sem histórico.'],
         ['Volume / ocupação', '20% · volume da linha PCD, com a regra de ocupação já usada pelo painel.'],
         ['Distância', '10% · KM da rota.'],
         ['Previsão de chegada', '10% · quanto mais tarde, maior a pontuação.'],
-        ['Matinal', '5% · só é pontuado quando houver vínculo explícito da escala mensal à rota. A escala de veículo/placa não transfere pontuação para a rota.'],
-        ['Distribuição', 'A pontuação é reduzida quando a carga está concentrada em poucas entregas: 1=60%; 2–3=75%; 4–6=88%; 7–9=95%; 10+=100%.'],
+        ['Matinal', '5% · só é pontuado quando houver vínculo explícito da escala mensal à rota.'],
+        ['Distribuição', 'A pontuação dos veículos não-direta é reduzida quando a carga está concentrada em poucas entregas: 1=60%; 2–3=75%; 4–6=88%; 7–9=95%; 10+=100%.'],
         ['Prioridade comercial', 'Ignorada; não participa do cálculo.'],
         ['Dados ausentes', 'Critérios sem fonte ficam N/D e são excluídos da média, sem pontos inventados.'],
-        ['Sem OCP do dia', 'Mix, SKUs e mapas OCP ficam em branco/N/D; o painel não utiliza dados históricos.'],
+        ['Sem OCP do dia', 'Mix, SKUs e caixas ficam N/D; o painel não utiliza histórico.'],
         ['Identidade da rota', 'Cada registro conserva seu nome/trechos e conjunto de mapas. Não existe deduplicação por frota ou placa.'],
         ['Score', 'Média ponderada dos critérios disponíveis (0–100), multiplicada pelo fator de distribuição.']
       ];
       const wl = X.utils.aoa_to_sheet(logic);
       wl['!cols'] = [{wch:26},{wch:110}];
       X.utils.book_append_sheet(book, wl, 'Lógica');
-      const filename = 'Prioridades-' + today + '.xlsx';
+      const filename = 'MATRIZ DE PRIORIZAÇÃO - ' + dateFile + '.xlsx';
       X.writeFile(book, filename);
     }).catch(error => alert(error.message || 'Falha ao exportar Excel.'));
   }
@@ -650,37 +675,42 @@
     if (!rows.length) { alert('Carregue a Matriz / PCD antes de imprimir.'); return; }
     const printWindow = window.open('', '_blank');
     if (!printWindow) { alert('Permita pop-ups para imprimir a priorização.'); return; }
-    const headers = ['Ordem','Classe','Rota / trechos','Mapas da rota','Frota (referência)','Placa (referência)','Entregas / Mapas','SKUs distintos do dia','Volume PCD','KM','Previsão de chegada','Pontuação final','Motivo'];
+    const headers = ['Ordem','Classe','Rota / trechos','Mapas vinculados','Frota','Placa','Tipo de veículo','Entregas / Paradas (PCD)','SKUs distintos do dia','Volume PCD','KM','Previsão de chegada','Matinal','Pontuação final','Motivo'];
     const esc = value => escapeHtml(value == null ? '' : value);
-    const printRows = rows.map(row => ({
-      'Ordem':row['Ordem'],'Classe':row['Classe'],'Rota / trechos':row['Rota / trechos'],
-      'Mapas da rota':row['Mapas da rota'],'Frota (referência)':row['Frota (referência)'],
-      'Placa (referência)':row['Placa (referência)'],'Entregas / Mapas':row['Entregas / Mapas'],
-      'SKUs distintos do dia':row['SKUs distintos do dia'],'Volume PCD':row['Volume PCD'],
-      'KM':row['KM'],'Previsão de chegada':row['Previsão de chegada'],
-      'Pontuação final':row['Pontuação final'],'Motivo':row['Motivo']
-    }));
     const table = '<table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
-      printRows.map(row => headers.map(h => '<td>' + esc(row[h]) + '</td>').join('')).map(cells => '<tr>' + cells + '</tr>').join('') +
+      rows.map(row => headers.map(h => {
+        const key = h === 'Frota' ? 'Frota (referência)' :
+          h === 'Placa' ? 'Placa (referência)' : h;
+        return '<td>' + esc(row[key]) + '</td>';
+      }).map(cell => cell).map(cells => cells).map(cells => cells).join('</td><td>') + '</tr>').join('') +
       '</tbody></table>';
     const today = localISODate(new Date());
-    printWindow.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Prioridades ' + today + '</title>' +
+    const dateBR = today.split('-').reverse().join('/');
+    printWindow.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>MATRIZ DE PRIORIZAÇÃO - ' + dateBR + '</title>' +
       '<style>body{font:10px Arial,sans-serif;color:#17212b;margin:18px}h1{font-size:18px;margin:0 0 4px}p{font-size:10px;color:#52606d;margin:0 0 14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd3da;padding:5px 6px;text-align:left;vertical-align:top}th{background:#e9eef3;font-weight:700}tr:nth-child(even){background:#f7f9fb}@page{size:landscape;margin:10mm}@media print{body{margin:0}}</style>' +
-      '</head><body><h1>Prioridades de carregamento</h1><p>Data: ' + today + ' · Mix apenas da carga do dia · Prioridade comercial ignorada</p>' + table +
+      '</head><body><h1>MATRIZ DE PRIORIZAÇÃO</h1><p>Data: ' + dateBR + ' · OCP somente da operação selecionada · Prioridade comercial ignorada</p>' + table +
       '<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
     printWindow.document.close();
   }
 
   function ensurePriorityActions() {
     const heading = document.querySelector('#priority .sectiontitle');
-    if (!heading || document.getElementById('priorityActions')) return;
-    const actions = document.createElement('div');
-    actions.id = 'priorityActions';
-    actions.className = 'priority-actions';
-    actions.innerHTML = '<button type="button" id="priorityPrintBtn">Imprimir</button><button type="button" id="priorityExcelBtn">Exportar Excel</button>';
-    heading.insertAdjacentElement('afterend', actions);
-    document.getElementById('priorityPrintBtn').addEventListener('click', printPriority);
-    document.getElementById('priorityExcelBtn').addEventListener('click', exportPriorityExcel);
+    if (heading && !document.getElementById('priorityActions')) {
+      const actions = document.createElement('div');
+      actions.id = 'priorityActions';
+      actions.className = 'priority-actions';
+      actions.innerHTML = '<button type="button" id="priorityPrintBtn">Imprimir</button><button type="button" id="priorityExcelBtn">Exportar Excel</button>';
+      heading.insertAdjacentElement('afterend', actions);
+      document.getElementById('priorityPrintBtn').addEventListener('click', printPriority);
+      document.getElementById('priorityExcelBtn').addEventListener('click', exportPriorityExcel);
+    }
+
+    document.querySelectorAll('#priority button').forEach(button => {
+      const label = norm(button.textContent || '');
+      if (label === 'imprimir ranking' || (label === 'imprimir' && button.id !== 'priorityPrintBtn')) {
+        button.style.display = 'none';
+      }
+    });
   }
 
   window.renderPriority = function() {
@@ -747,6 +777,101 @@
     if (savedMixStatus) setMixStatus(savedMixStatus.message, savedMixStatus.tone);
   };
 
+  const originalPriorityRender = window.renderPriority;
+  function formatDateBR(value) {
+    const match = String(value || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    return match ? match[3] + '/' + match[2] + '/' + match[1] : '';
+  }
+
+  function renderCompactPriority() {
+    const root = document.getElementById('priority');
+    if (!root) return;
+    const rows = window.__DWS_PRIORITY_ITEMS__ || [];
+    const cards = root.querySelector('.prioritycards');
+    const oldLayout = root.querySelector('.twocol');
+    if (oldLayout) oldLayout.style.display = 'none';
+
+    let board = document.getElementById('priorityCompactBoard');
+    if (!board) {
+      board = document.createElement('section');
+      board.id = 'priorityCompactBoard';
+      board.className = 'priority-compact-board';
+      if (cards) cards.insertAdjacentElement('afterend', board);
+      else root.appendChild(board);
+    }
+
+    let intelligence = document.getElementById('priorityCompactIntelligence');
+    if (!intelligence) {
+      intelligence = document.createElement('section');
+      intelligence.id = 'priorityCompactIntelligence';
+      intelligence.className = 'priority-compact-intelligence';
+      board.insertAdjacentElement('afterend', intelligence);
+    }
+
+    const half = Math.ceil(rows.length / 2);
+    const left = rows.slice(0, half);
+    const right = rows.slice(half);
+    const renderTable = (list, offset) => {
+      const label = list.length
+        ? 'POSIÇÕES ' + String(offset + 1).padStart(2,'0') + '–' + String(offset + list.length).padStart(2,'0')
+        : 'SEM REGISTROS';
+      const body = list.map((x,index) => {
+        const badge = x.isDirect
+          ? '<span class="priority-class direct">DIRETA</span>'
+          : x.priorityClass === 'CRÍTICA'
+            ? '<span class="priority-class critical">CRÍTICA</span>'
+            : '<span class="priority-class normal">NORMAL</span>';
+        const details = [x.reason || '',x.scoreDetails || '',(x.routeSegments || []).join(' / '),(x.mapIds || []).join(', ')].filter(Boolean).join(' · ');
+        const fmt = value => value == null || value === '' ? '—' : String(value);
+        const vol = x.volume == null ? '—' : Number(x.volume).toLocaleString('pt-BR',{maximumFractionDigits:1});
+        const km = x.km == null ? '—' : Number(x.km).toLocaleString('pt-BR',{maximumFractionDigits:1});
+        const sku = x.mixSkuCount == null ? 'N/D' : String(x.mixSkuCount);
+        const matinal = Number(x.matinal)===1?'1º':Number(x.matinal)===2?'2º':Number(x.matinal)===3?'Demais':'—';
+        const rank = offset + index + 1;
+        return '<tr class="priority-row ' + (x.isDirect?'direct':x.critical?'critical':'normal') + '" title="' + escapeHtml(details) + '">' +
+          '<td class="p-rank">' + rank + '</td><td>' + badge + '</td>' +
+          '<td class="p-fleet">' + escapeHtml(fmt(x.vehicle)) + '</td>' +
+          '<td class="p-plate">' + escapeHtml(fmt(x.plate)) + '</td>' +
+          '<td class="p-route" title="' + escapeHtml(x.route || '') + '">' + escapeHtml(x.route || '—') + '</td>' +
+          '<td class="num">' + vol + '</td>' +
+          '<td class="num p-stops">' + escapeHtml(fmt(x.deliveryCount)) + '</td>' +
+          '<td class="num">' + escapeHtml(fmt(x.mapCount)) + '</td>' +
+          '<td class="num">' + escapeHtml(sku) + '</td>' +
+          '<td class="num">' + km + '</td>' +
+          '<td>' + escapeHtml(fmt(x.arrival)) + '</td>' +
+          '<td>' + matinal + '</td>' +
+          '<td class="num p-score">' + Number(x.score || 0) + '</td></tr>';
+      }).join('');
+      return '<div class="priority-compact-card"><div class="priority-compact-card-head"><b>' + label + '</b><span>' + list.length + ' rotas</span></div>' +
+        '<table class="priority-compact-table"><colgroup><col style="width:4%"><col style="width:9%"><col style="width:6%"><col style="width:8%"><col style="width:19%"><col style="width:7%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:5%"></colgroup>' +
+        '<thead><tr><th>#</th><th>Classe</th><th>Frota</th><th>Placa</th><th>Rota</th><th>Vol.</th><th>Ent.</th><th>Map.</th><th>SKUs</th><th>KM</th><th>Cheg.</th><th>Mat.</th><th>Pts.</th></tr></thead><tbody>' +
+        (body || '<tr><td colspan="13" class="p-empty">Carregue a Matriz / PCD.</td></tr>') +
+        '</tbody></table></div>';
+    };
+
+    board.innerHTML = renderTable(left,0) + renderTable(right,half);
+
+    const context = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
+    const operationDate = formatDateBR(context.operationDate) || new Date().toLocaleDateString('pt-BR');
+    intelligence.innerHTML =
+      '<div class="pci-heading"><b>Inteligência de carregamento</b><div class="priority-legend">' +
+        '<span class="priority-class critical">CRÍTICA</span><span class="priority-class normal">NORMAL</span><span class="priority-class direct">DIRETA</span></div></div>' +
+      '<p class="pci-summary"><b>' + operationDate + '</b> · Entregas/paradas vêm do PCD; mapas são exibidos separadamente. Veículos com 1 parada são DIRETA e ficam fora da prioridade, exceto vans. As demais rotas consideram criticidade oficial, entregas (30%), mix OCP (25%), volume (20%), KM (10%), chegada (10%) e matinal (5%).</p>' +
+      '<div class="pci-status"><div id="priorityHistoryStatus" class="priority-history-status warn">Histórico D+1: aguardando validação da data.</div>' +
+      '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP: aguardando consulta para a operação selecionada.</div></div>';
+
+    const savedHistoryStatus = window.__DWS_PRIORITY_HISTORY_STATUS__;
+    if (savedHistoryStatus) setHistoryStatus(savedHistoryStatus.message,savedHistoryStatus.tone);
+    const savedMixStatus = window.__DWS_PRIORITY_MIX_STATUS__;
+    if (savedMixStatus) setMixStatus(savedMixStatus.message,savedMixStatus.tone);
+  }
+
+  window.renderPriority = function() {
+    const result = originalPriorityRender ? originalPriorityRender.apply(this,arguments) : undefined;
+    renderCompactPriority();
+    return result;
+  };
+
   const style = document.createElement('style');
   style.id = 'dwsPriorityEngineStyles';
   style.textContent = [
@@ -771,6 +896,33 @@
     '#priority .priority-actions button{border:1px solid #31516d;background:#10283d;color:#dceaf7;border-radius:8px;padding:8px 12px;font-size:11px;font-weight:700;cursor:pointer}',
     '#priority .priority-actions button:last-child{background:#d6e8f8;color:#10263b;border-color:#d6e8f8}',
     '@media print{body *{visibility:hidden!important}#priority,#priority *{visibility:visible!important}#priority{position:absolute;left:0;top:0;width:100%}#priorityActions{display:none!important}}'
+    '#priority{height:calc(100vh - 250px);min-height:560px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:8px}',
+    '#priority .prioritycards{flex:0 0 auto;margin-bottom:0}',
+    '#priority .priority-actions{flex:0 0 auto;margin:0 0 2px;padding:0}',
+    '#priorityCompactBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;flex:1 1 auto;min-height:0;overflow:hidden}',
+    '#priority .priority-compact-card{min-width:0;overflow:hidden;border:1px solid #27435f;border-radius:11px;background:#0a1a2b;padding:7px}',
+    '#priority .priority-compact-card-head{display:flex;justify-content:space-between;align-items:center;margin:0 2px 5px;color:#dceafa;font-size:9px;letter-spacing:.04em}',
+    '#priority .priority-compact-card-head span{color:#839bb3;font-size:8px}',
+    '#priority .priority-compact-table{width:100%;min-width:0!important;table-layout:fixed;border-collapse:collapse}',
+    '#priority .priority-compact-table th{padding:5px 3px;background:#16314d;color:#cbdced;text-align:left;font-size:8px;white-space:nowrap}',
+    '#priority .priority-compact-table td{padding:4px 3px;border-bottom:1px solid rgba(49,77,105,.44);font-size:8.5px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#priority .priority-compact-table td.num,#priority .priority-compact-table th.num{text-align:right}',
+    '#priority .priority-compact-table .p-route{font-weight:700;color:#eef5ff}',
+    '#priority .priority-compact-table .p-score{font-weight:900;color:#9fe4d3}',
+    '#priority .priority-compact-table .p-rank{color:#8ea9c4;font-weight:800}',
+    '#priority .priority-compact-table .priority-class{font-size:7px;padding:2px 4px;letter-spacing:0}',
+    '#priority .priority-row.direct{background:rgba(135,151,169,.10);color:#aebdcb}',
+    '#priority .priority-class.direct{background:rgba(135,151,169,.16);color:#c0cbd6;border:1px solid rgba(160,177,193,.30)}',
+    '#priority .priority-row.critical{background:rgba(190,55,55,.10)}',
+    '#priority .priority-compact-intelligence{display:grid;grid-template-columns:155px minmax(250px,1fr) minmax(340px,1.1fr);gap:12px;align-items:center;flex:0 0 auto;border:1px solid rgba(54,83,110,.55);background:rgba(10,27,44,.75);border-radius:10px;padding:8px 11px;min-height:54px}',
+    '#priority .pci-heading{display:flex;flex-direction:column;gap:5px;font-size:10px;color:#dceafa}',
+    '#priority .pci-heading .priority-legend{margin:0;gap:4px}',
+    '#priority .pci-summary{margin:0;font-size:8.5px;line-height:1.35;color:#9bb0c4}',
+    '#priority .pci-status{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0}',
+    '#priority .pci-status .priority-history-status,#priority .pci-status .priority-mix-status{margin:0;padding:5px 7px;font-size:8px;line-height:1.25;max-height:44px;overflow:hidden}',
+    '#priority .twocol{display:none!important}',
+    '@media(max-height:800px){#priority{height:calc(100vh - 218px);min-height:500px}#priority .priority-compact-table td{padding:3px 2px;font-size:8px}#priority .priority-compact-intelligence{padding:6px 9px;min-height:46px}}',
+    '@media(max-width:1120px){#priority{height:auto;min-height:0;overflow:visible}#priorityCompactBoard{grid-template-columns:1fr;flex:none}#priority .priority-compact-card{overflow-x:auto}#priority .priority-compact-table{min-width:700px!important}#priority .priority-compact-intelligence{grid-template-columns:1fr;gap:8px}}',
   ].join('');
   document.head.appendChild(style);
 

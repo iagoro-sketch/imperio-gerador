@@ -46,7 +46,7 @@
     if (clean(row.routeKey)) return clean(row.routeKey);
     const segments = (Array.isArray(row.routeSegments) ? row.routeSegments : splitRouteNames(row.route || row.routeName))
       .map(canonicalRoute).filter(Boolean);
-    const maps = (Array.isArray(row.mapIds) ? row.mapIds : Array.isArray(row.maps) ? row.maps.map(x => x && (x.map || x.map_id)) : [])
+    const maps = (Array.isArray(row.mapIds) && row.mapIds.length ? row.mapIds : Array.isArray(row.maps) ? row.maps.map(x => x && (x.map || x.map_id)) : [])
       .map(mapKey).filter(Boolean).sort();
     const base = segments.join(' / ') || norm(row.route || row.routeName || '');
     return base + (maps.length ? ' :: MAP ' + maps.join(',') : ' :: ROW ' + String(row.sourceRow || row.routeNumber || index + 1));
@@ -291,13 +291,13 @@
     const enriched = base.map((x,index) => {
       const targetPlate = plate(x.plate || field(x,['Placa','Placas','Veículo']).value);
       const targetFleet = clean(x.vehicle || field(x,['NºOrdem','Número Ordem','Frota']).value).replace(/\D/g,'');
-      const targetMaps = (Array.isArray(x.mapIds) ? x.mapIds : Array.isArray(x.maps) ? x.maps.map(item => item && (item.map || item.map_id)) : [])
+      const targetMaps = (Array.isArray(x.mapIds) && x.mapIds.length ? x.mapIds : Array.isArray(x.maps) ? x.maps.map(item => item && (item.map || item.map_id)) : [])
         .map(mapKey).filter(Boolean);
       const routeName = canonicalRoute(x.routeName || x.route || '');
       const routeKey = clean(x.routeKey);
       const byRouteKey = routeKey ? sourceRows.find(y => clean(y.routeKey) === routeKey) : null;
       const byMap = !byRouteKey && targetMaps.length ? sourceRows.find(y => {
-        const candidateMaps = (Array.isArray(y.mapIds) ? y.mapIds : Array.isArray(y.maps) ? y.maps.map(item => item && (item.map || item.map_id)) : [])
+        const candidateMaps = (Array.isArray(y.mapIds) && y.mapIds.length ? y.mapIds : Array.isArray(y.maps) ? y.maps.map(item => item && (item.map || item.map_id)) : [])
           .map(mapKey).filter(Boolean);
         return candidateMaps.some(id => targetMaps.includes(id));
       }) : null;
@@ -319,8 +319,8 @@
         ...x,
         route,
         routeName:route,
-        routeSegments:x.routeSegments || r.routeSegments || splitRouteNames(route),
-        mapIds:x.mapIds || r.mapIds || maps.map(item => item && (item.map || item.map_id)).filter(Boolean),
+        routeSegments:Array.isArray(x.routeSegments) && x.routeSegments.length ? x.routeSegments : (r.routeSegments || splitRouteNames(route)),
+        mapIds:Array.isArray(x.mapIds) && x.mapIds.length ? x.mapIds : (r.mapIds && r.mapIds.length ? r.mapIds : maps.map(item => item && (item.map || item.map_id)).filter(Boolean)),
         routeKey:x.routeKey || r.routeKey || '',
         deliveryCount:x.deliveryCount != null ? x.deliveryCount :
           x.deliveries != null ? x.deliveries : (maps.length || sourceDeliveries.value)

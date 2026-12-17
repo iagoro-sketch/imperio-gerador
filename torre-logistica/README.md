@@ -1,53 +1,55 @@
 # Torre Logística
 
 ## Escopo atual
-A plataforma está iniciando com **um único módulo: Desmembramento de Vales**. Nenhum outro módulo faz parte do escopo atual.
+A plataforma está iniciando com **um único módulo: Desmembramento de Vales**.
 
-## Infraestrutura já criada
+## Fonte funcional de referência
+A referência oficial é a planilha **Desmembramento de Vales - 2026.xlsm**, acompanhada da macro VBA `Módulo1_atualizado.bas` e dos PCFs de exemplo já enviados.
+
+### Abas relevantes
+- **DESMEMBRAMENTO**: corresponde à `Planilha3` referenciada pela macro. É a origem da lista de mapas e das informações que alimentam o processamento.
+- **PCFS**: corresponde à `Planilha6` referenciada pela macro. Recebe o conteúdo do PCF e prepara os blocos de impressão.
+- **BASE**: cadastro e dados de referência consultados pelas fórmulas para cruzar informações de pessoas, cargos, clientes, retornos, veículos e placas.
+- **TUTORIAL**: material de orientação da planilha original.
+
+A aba **HISTORICO** não faz parte do fluxo principal a ser reproduzido no módulo web. Abas auxiliares e bases de origem devem ser tratadas apenas conforme sua participação comprovada nas fórmulas e no processamento; não são módulos separados.
+
+## Lógica confirmada da macro
+1. A macro inicia na aba DESMEMBRAMENTO, a partir da célula C08, e percorre os mapas linha a linha.
+2. Se a coluna de controle indicar `ANTECIPADO TT`, a macro pula a linha seguinte.
+3. O processamento termina quando o mapa é `-` ou vazio.
+4. Para cada mapa, limpa `PCFS!A7:AK200`.
+5. Procura o arquivo `PCF_<mapa>` na pasta de rede original. A ordem de procura é: sem extensão, `.pdf`, `.csv`, `.txt`.
+6. PDF é aberto no Word para conversão/cópia do conteúdo; TXT, CSV e arquivo sem extensão são abertos como texto.
+7. O conteúdo copiado é colado em `PCFS!A7` e `PCFS!T7`; o número do mapa é gravado em `PCFS!A1`.
+8. A célula `PCFS!B1` determina a quantidade de blocos:
+   - `0`: a macro avisa que não encontrou referência de mapa ou equipe;
+   - `1`: imprime o bloco `A:R`;
+   - `2`: imprime primeiro `A:R` e depois `T:AK`.
+9. A configuração explícita do primeiro bloco usa papel A4, orientação retrato, margens laterais de 0,25 pol., margens superior/inferior de 0,30 pol., centralização horizontal e ajuste para uma página de largura. O segundo bloco também é impresso em retrato e ajustado a uma página de largura.
+
+A macro original usa a pasta `Y:\\2026\\PLANEJAMENTO\\VALES\\PCF VALES\\`. O módulo web/agente deverá substituir o caminho fixo por uma entrada configurável, sem alterar a regra de identificação dos arquivos.
+
+## Regra operacional de data
+O processamento é feito para **D+1**: arquivos alimentados à noite correspondem às rotas do dia seguinte. O sistema deve separar:
+- data/hora de recebimento e processamento do arquivo;
+- data operacional das rotas contidas no arquivo.
+
+Arquivos antigos usados em testes devem ser identificados como dados de teste/históricos e não confundidos com o lote operacional atual.
+
+## Infraestrutura
 - Supabase: projeto `fixiaftyvsrwdaxszina`, região `sa-east-1`.
 - Storage privado: bucket `torre-logistica`.
-- Banco: tabelas iniciais para perfis, módulo, lotes operacionais, mapas, documentos gerados, tarefas do agente e auditoria.
-- GitHub: este diretório documenta o projeto. A aplicação existente na raiz do repositório não deve ser substituída sem inspeção prévia.
-- Aplicação web, publicação Cloudflare, autenticação de usuários, parser e agente local ainda não estão implementados.
+- Banco inicial: perfis, registro do módulo, lotes operacionais, mapas, documentos gerados, tarefas do agente e auditoria; RLS habilitado.
+- GitHub: documentação deste projeto neste diretório.
+- Cloudflare: conta consultada sem projeto Pages e sem zona/domínio cadastrado. **Ainda não há aplicação publicada nem domínio ativado.**
 
-## Módulo 01 — Desmembramento de Vales
+## O que ainda não está implementado
+- Aplicação web funcional do módulo.
+- Parser validado para todos os formatos de PCF.
+- Reprodução visual final dos documentos e validação página a página com a impressão da planilha.
+- Agente local Windows e integração real com impressora.
+- Deploy Cloudflare e domínio de acesso.
 
-### O que está comprovado pelos arquivos disponíveis
-- A macro existente procura arquivos com o nome-base `PCF_<mapa>`.
-- Formatos contemplados pela macro: arquivo sem extensão, PDF, CSV e TXT.
-- O exemplo disponível é um PCF em PDF; também há referência a um arquivo antigo sem extensão.
-- A macro antiga trabalha com as abas identificadas como `Planilha3` e `Planilha6`, usando a área `A7:AK200` na aba de preparação.
-- A rotina utiliza os blocos de impressão `A:R` e `T:AK`.
-- A rotina diferencia um ajudante de dois ajudantes e imprime em A4.
-- A macro antiga procura os arquivos na pasta de rede `Y:\2026\PLANEJAMENTO\VALES\PCF VALES\`.
-
-### Regra operacional de data
-O processamento é feito para D+1: o arquivo é alimentado à noite para as rotas do dia seguinte. Por isso, o sistema deve manter separadas:
-- **data/hora de processamento ou recebimento** do arquivo;
-- **data operacional** das rotas contidas nele.
-
-A estrutura do banco já possui `operational_date` e `created_at` no lote para registrar essas dimensões. Arquivos antigos usados em testes precisam ser identificáveis como históricos, sem serem confundidos com o lote operacional corrente.
-
-### Pontos que ainda precisam de validação com arquivos reais
-- A estrutura de um CSV tabular: o material disponível alerta que esse formato ainda não foi testado.
-- Os campos exatos a extrair do PCF e as regras completas de associação entre mapa e vale.
-- O modelo final de saída e a equivalência visual com a impressão atual.
-- Regras de exceção e validação que não estejam explícitas na macro e nos arquivos de referência.
-
-Não implementar regras presumidas para preencher essas lacunas.
-
-## Tower Agent
-O agente local Windows está planejado, mas ainda não foi implementado. Seu comportamento deverá seguir o fluxo operacional confirmado e ser validado com a impressora e os arquivos reais antes de qualquer impressão automática.
-
-## Segurança
-- O bucket de arquivos é privado.
-- O RLS do banco e as políticas do Storage foram endurecidos por perfil (admin, operator e viewer).
-- A atualização do próprio perfil pelo usuário foi bloqueada para impedir que alguém altere o próprio papel.
-- O primeiro administrador ainda precisa ser provisionado de forma controlada.
-- Não armazenar chaves service-role no navegador ou no repositório.
-
-## Próximas etapas
-1. Recuperar e inspecionar a planilha `.xlsm` original e o modelo PCF aprovado.
-2. Validar os arquivos de entrada reais, inclusive um CSV tabular, se esse formato for utilizado.
-3. Formalizar os campos e regras de saída somente a partir desses materiais e da confirmação do usuário.
-4. Implementar o módulo web e o agente local com testes antes de liberar impressão automática.
+## Critérios de implementação
+Não inventar campos, regras de associação, exceções ou resultados. Antes de automatizar o processamento, validar o parser e o layout contra os arquivos reais de PCF e contra as abas DESMEMBRAMENTO/PCFS da planilha 2026. O CSV tabular precisa de validação própria antes de ser considerado suportado.

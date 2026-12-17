@@ -508,7 +508,7 @@
       return [plateKey(item.plate), item];
     }));
     matinalAssignmentsByVehicle = new Map((data.assignments || []).filter(function (item) { return clean(item.vehicle); }).map(function (item) {
-      return [clean(item.vehicle).replace(/\\D/g,''), item];
+      return [clean(item.vehicle).replace(/\D/g,''), item];
     }));
     matinalScaleMonth = month;
     matinalScaleFound = !!data.found;
@@ -541,7 +541,7 @@
         return [plateKey(item.plate), item];
       }));
       matinalAssignmentsByVehicle = new Map((saved.assignments || []).filter(function (item) { return clean(item.vehicle); }).map(function (item) {
-        return [clean(item.vehicle).replace(/\\D/g,''), item];
+        return [clean(item.vehicle).replace(/\D/g,''), item];
       }));
       matinalScaleMonth = month;
       matinalScaleFound = true;
@@ -568,7 +568,7 @@
     // não há agrupamento, deduplicação ou identidade baseada em placa/frota.
     data.rows = (data.rows || []).map(function (row) {
       var scale = matinalAssignments.get(plateKey(row.plate)) ||
-        matinalAssignmentsByVehicle.get(clean(row.vehicle).replace(/\\D/g,''));
+        matinalAssignmentsByVehicle.get(clean(row.vehicle).replace(/\D/g,''));
       var matinal = found && scale ? Number(scale.matinal) : null;
       return Object.assign({}, row, {
         routeMatinal:matinal,
@@ -709,7 +709,7 @@
       return Object.assign({},r,{
         vehicle:vehicle,
         maps:maps,
-        mapIds:maps.map(function (x) { return String(x.map).replace(/\\D/g,''); }).filter(Boolean),
+        mapIds:maps.map(function (x) { return String(x.map).replace(/\D/g,''); }).filter(Boolean),
         routeSegments:routeSegments,
         routeKey:routeIdentity(r.routeName,maps,r.sourceRow),
         map:maps.length ? maps[0].map : '',
@@ -1149,7 +1149,7 @@
         routeName: clean(r.routeName),
         routeSegments: Array.isArray(r.routeSegments) ? r.routeSegments : splitRouteNames(r.routeName),
         routeKey: clean(r.routeKey),
-        mapIds: Array.isArray(r.mapIds) ? r.mapIds : (r.maps || []).map(function (m) { return String(m.map || '').replace(/\\D/g,''); }),
+        mapIds: Array.isArray(r.mapIds) ? r.mapIds : (r.maps || []).map(function (m) { return String(m.map || '').replace(/\D/g,''); }),
         driver: clean(r.driver),
         volume: Number(r.volume) > 0 ? Number(r.volume) : null,
         km: Number(r.km) > 0 ? Number(r.km) : null,
@@ -1265,7 +1265,7 @@
     if (!button) {
       button = document.createElement('button');
       if (sample) {
-        button.className = sample.className.replace(/\\bactive\\b/g,'').trim();
+        button.className = sample.className.replace(/\bactive\b/g,'').trim();
         sample.parentNode.insertBefore(button,sample.nextSibling);
       } else {
         nav.appendChild(button);

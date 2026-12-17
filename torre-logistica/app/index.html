@@ -100,10 +100,21 @@
 <div id="toast" class="toast hidden"></div>
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+// Never keep credentials or tokens in the URL. Query parameters are removed before any auth request.
+const incomingQuery = new URLSearchParams(window.location.search);
+const suppliedUsername = incomingQuery.get("username") || "";
+const hadPasswordInUrl = incomingQuery.has("password") || incomingQuery.has("access_token") || incomingQuery.has("refresh_token");
+if (window.location.search) {
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+}
 const SUPABASE_URL = "https://fixiaftyvsrwdaxszina.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QUcwKvnauSQMU6gdooWjsg_qVOv-kRu";
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const $ = id => document.getElementById(id);
+if (suppliedUsername) $("username").value = suppliedUsername;
+if (hadPasswordInUrl) {
+  showLoginMessage("Por segurança, removemos os dados de acesso do endereço. Digite a senha somente no campo Senha.", "info");
+}
 let session = null, profile = null, moduleInfo = null, cachedBatches = [];
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 function dateBR(value){if(!value)return "—";const d=new Date(value+"T12:00:00");return d.toLocaleDateString("pt-BR");}
@@ -143,7 +154,11 @@ $("loginForm").addEventListener("submit",async e=>{
   const email=user.toLowerCase()==="gabriely"?"gabriely@controltower.local":user.toLowerCase();
   if(!email.includes("@")) throw new Error("Informe o usuário cadastrado.");
   const {data,error}=await supabase.auth.signInWithPassword({email,password:$("password").value});
-  if(error) throw error;
+  if(error) {
+   const message=(error.message||"").toLowerCase();
+   if(message.includes("invalid login credentials")) throw new Error("Usuário ou senha incorretos. Digite a senha cadastrada para esta conta.");
+   throw error;
+  }
   session=data.session;await loadProfile();showApp();await renderRoute();
  }catch(error){showLoginMessage(error.message||"Não foi possível entrar. Confira seu usuário e senha.","error");}
  finally{button.disabled=false;button.textContent="Entrar";}

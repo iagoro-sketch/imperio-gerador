@@ -678,11 +678,11 @@
     const headers = ['Ordem','Classe','Rota / trechos','Mapas vinculados','Frota','Placa','Tipo de veículo','Entregas / Paradas (PCD)','SKUs distintos do dia','Volume PCD','KM','Previsão de chegada','Matinal','Pontuação final','Motivo'];
     const esc = value => escapeHtml(value == null ? '' : value);
     const table = '<table><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
-      rows.map(row => headers.map(h => {
+      rows.map(row => '<tr>' + headers.map(h => {
         const key = h === 'Frota' ? 'Frota (referência)' :
           h === 'Placa' ? 'Placa (referência)' : h;
         return '<td>' + esc(row[key]) + '</td>';
-      }).map(cell => cell).map(cells => cells).map(cells => cells).join('</td><td>') + '</tr>').join('') +
+      }).join('') + '</tr>').join('') +
       '</tbody></table>';
     const today = localISODate(new Date());
     const dateBR = today.split('-').reverse().join('/');
@@ -896,7 +896,9 @@
     '#priority .priority-actions button{border:1px solid #31516d;background:#10283d;color:#dceaf7;border-radius:8px;padding:8px 12px;font-size:11px;font-weight:700;cursor:pointer}',
     '#priority .priority-actions button:last-child{background:#d6e8f8;color:#10263b;border-color:#d6e8f8}',
     '@media print{body *{visibility:hidden!important}#priority,#priority *{visibility:visible!important}#priority{position:absolute;left:0;top:0;width:100%}#priorityActions{display:none!important}}'
-    '#priority{height:calc(100vh - 250px);min-height:560px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:8px}',
+    '#priority{height:calc(100vh - 150px);min-height:520px;box-sizing:border-box;overflow:hidden;gap:7px}',
+    '#priority.active{display:flex;flex-direction:column}',
+    '#priority .sectiontitle{flex:0 0 auto;margin-bottom:2px}',
     '#priority .prioritycards{flex:0 0 auto;margin-bottom:0}',
     '#priority .priority-actions{flex:0 0 auto;margin:0 0 2px;padding:0}',
     '#priorityCompactBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;flex:1 1 auto;min-height:0;overflow:hidden}',
@@ -905,7 +907,7 @@
     '#priority .priority-compact-card-head span{color:#839bb3;font-size:8px}',
     '#priority .priority-compact-table{width:100%;min-width:0!important;table-layout:fixed;border-collapse:collapse}',
     '#priority .priority-compact-table th{padding:5px 3px;background:#16314d;color:#cbdced;text-align:left;font-size:8px;white-space:nowrap}',
-    '#priority .priority-compact-table td{padding:4px 3px;border-bottom:1px solid rgba(49,77,105,.44);font-size:8.5px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#priority .priority-compact-table td{padding:3px 2px;border-bottom:1px solid rgba(49,77,105,.44);font-size:8px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '#priority .priority-compact-table td.num,#priority .priority-compact-table th.num{text-align:right}',
     '#priority .priority-compact-table .p-route{font-weight:700;color:#eef5ff}',
     '#priority .priority-compact-table .p-score{font-weight:900;color:#9fe4d3}',
@@ -914,14 +916,14 @@
     '#priority .priority-row.direct{background:rgba(135,151,169,.10);color:#aebdcb}',
     '#priority .priority-class.direct{background:rgba(135,151,169,.16);color:#c0cbd6;border:1px solid rgba(160,177,193,.30)}',
     '#priority .priority-row.critical{background:rgba(190,55,55,.10)}',
-    '#priority .priority-compact-intelligence{display:grid;grid-template-columns:155px minmax(250px,1fr) minmax(340px,1.1fr);gap:12px;align-items:center;flex:0 0 auto;border:1px solid rgba(54,83,110,.55);background:rgba(10,27,44,.75);border-radius:10px;padding:8px 11px;min-height:54px}',
+    '#priority .priority-compact-intelligence{display:grid;grid-template-columns:155px minmax(250px,1fr) minmax(340px,1.1fr);gap:12px;align-items:center;flex:0 0 auto;border:1px solid rgba(54,83,110,.55);background:rgba(10,27,44,.75);border-radius:10px;padding:6px 9px;min-height:48px}',
     '#priority .pci-heading{display:flex;flex-direction:column;gap:5px;font-size:10px;color:#dceafa}',
     '#priority .pci-heading .priority-legend{margin:0;gap:4px}',
     '#priority .pci-summary{margin:0;font-size:8.5px;line-height:1.35;color:#9bb0c4}',
     '#priority .pci-status{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0}',
     '#priority .pci-status .priority-history-status,#priority .pci-status .priority-mix-status{margin:0;padding:5px 7px;font-size:8px;line-height:1.25;max-height:44px;overflow:hidden}',
     '#priority .twocol{display:none!important}',
-    '@media(max-height:800px){#priority{height:calc(100vh - 218px);min-height:500px}#priority .priority-compact-table td{padding:3px 2px;font-size:8px}#priority .priority-compact-intelligence{padding:6px 9px;min-height:46px}}',
+    '@media(max-height:800px){#priority{height:calc(100vh - 138px);min-height:500px}#priority .priority-compact-table td{padding:2px 2px;font-size:7.6px}#priority .priority-compact-intelligence{padding:5px 8px;min-height:42px}}',
     '@media(max-width:1120px){#priority{height:auto;min-height:0;overflow:visible}#priorityCompactBoard{grid-template-columns:1fr;flex:none}#priority .priority-compact-card{overflow-x:auto}#priority .priority-compact-table{min-width:700px!important}#priority .priority-compact-intelligence{grid-template-columns:1fr;gap:8px}}',
   ].join('');
   document.head.appendChild(style);

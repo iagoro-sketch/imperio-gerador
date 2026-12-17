@@ -202,13 +202,13 @@
       plate:findCol(headers,['Placa','Veículo Placa','Placa Veículo']),
       routeName:findCol(headers,['Nome Rota','Rotas','Rota','Nome']),
       routeExtra:findCol(headers,['Outras Rotas','Rota Adicional','Rotas Adicionais','Rota 2']),
-      vehicleType:findCol(headers,['Tipo Veículo','Tipo Veiculo','Veículo']),
+      vehicleType:findCol(headers,['Tipo Veículo','Tipo Veiculo','Tipo de Veículo','Tipo de Veiculo','Veículo','Classificação Veículo']),
       driver:findCol(headers,['Motorista','Nome Motorista']),
       duration:findCol(headers,['Tempo em Rota (HH:MM:SS)','Tempo em Rota']),
       arrival:findCol(headers,['Fim da Rota','Previsão de Chegada','Previsão Chegada','Prev. Cheg','Hora Fim']),
       km:findCol(headers,['Distância (km)','Distancia (km)','KM']),
       volume:findCol(headers,['Capacidade Utilizada','Volume','Volume Utilizado']),
-      deliveries:findCol(headers,['Quantidade Entregas','Quant. Par','Quantidade de Entregas']),
+      deliveries:findCol(headers,['Quantidade Entregas','Quantidade de Entregas','Número de Entregas','Numero de Entregas','Nº Entregas','Nº de Entregas','Quant. Entregas','Qtd. Entregas','Quantidade Paradas','Quantidade de Paradas','Quant. Par']),
       date:findCol(headers,['Data Roteiro'])
     };
     const required = ['route','routeName'];

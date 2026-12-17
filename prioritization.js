@@ -485,7 +485,7 @@
       X.utils.book_append_sheet(book, ws, 'Prioridades');
       const today = localISODate(new Date());
       const logic = [
-        ['INTELIGÊNCIA DE CARREGAMENTO', 'REGRA'],
+        ['INTELIGÊNCIA DE PRIORIZAÇÃO POR ROTA', 'REGRA'],
         ['Data-base do mix', today + ' (somente carga do dia; sem histórico)'],
         ['Rotas críticas', 'A criticidade é reconhecida pelos nomes/trechos da rota, independentemente da placa ou frota que a execute. Cada trecho separado por / ou _ é comparado.'],
         ['Entregas / mapas', '30% · 1 entrega=1 ponto; 2–3=2; 4–6=3; 7–9=4; 10 ou mais=5.'],
@@ -562,7 +562,7 @@
     if (maxLabel) maxLabel.textContent = 'Rotas críticas';
 
     const section = document.querySelector('#priority .sectiontitle p');
-    if (section) section.textContent = 'Rotas críticas primeiro; demais cargas priorizadas por entregas, mix de SKUs do dia, volume, KM, chegada e matinal.';
+    if (section) section.textContent = 'Cada rota e sua sequência de trechos é priorizada individualmente; placa e frota são apenas referências do veículo alocado no dia.';
     const table = document.querySelector('#priority table');
     if (table) {
       const head = table.querySelector('thead tr');
@@ -596,14 +596,14 @@
     const panels = document.querySelectorAll('#priority .twocol > .card.pad');
     if (panels[1]) panels[1].innerHTML =
       '<h3 style="font-size:13px;margin:0 0 10px">Inteligência de carregamento</h3>'+
-      '<p class="muted" style="font-size:10px;line-height:1.6">1. <b>Rota crítica oficial</b>: permanece no primeiro nível. '+
+      '<p class="muted" style="font-size:10px;line-height:1.6">1. <b>Rota crítica oficial</b>: identificada pelo nome e pelos trechos, independentemente do veículo alocado. '+
       '2. Demais rotas: entregas/mapas (30%), mix de SKUs por mapa/rota (25%), volume (20%), KM (10%), previsão de chegada (10%) e matinal (5%). '+
       '3. O volume é ajustado pela distribuição: 1 entrega aplica 60% da pontuação; 2–3 aplicam 75%; 4–6 aplicam 88%; 7–9 aplicam 95%; 10 ou mais não reduz. '+
       '4. Critérios sem fonte aparecem como <b>N/D</b> e não recebem pontos artificiais.</p>'+
       '<div class="priority-legend"><span class="priority-class critical">CRÍTICA</span> Cadastro oficial de rotas críticas '+
       '<span class="priority-class normal">NORMAL</span> Demais rotas, ordenadas pelo score operacional.</div>'+
       '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP do dia: aguardando carregamento.</div>'+
-      '<div class="alert show warn" style="margin-top:10px">A prioridade comercial foi retirada. O mix usa apenas SKUs distintos da carga do dia; não consulta histórico. Sem carga OCP do dia, o critério fica N/D.</div>';
+      '<div class="alert show warn" style="margin-top:10px">A prioridade comercial foi retirada. O mix é consolidado pelos mapas vinculados a cada rota; não consulta histórico. Sem carga OCP do dia, o critério fica N/D.</div>';
     const savedMixStatus = window.__DWS_PRIORITY_MIX_STATUS__;
     if (savedMixStatus) setMixStatus(savedMixStatus.message, savedMixStatus.tone);
   };

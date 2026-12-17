@@ -114,17 +114,6 @@ document.getElementById("loginForm").addEventListener("submit", function (event)
     event.preventDefault();
     var message = document.getElementById("loginMessage");
     message.className = "message error";
-    message.textContent = "O componente de autenticação não carregou corretamente. Atualize a página (Ctrl+F5) e tente novamente. Sua senha não foi enviada.";
-  }
-});
-</script>
-<script>
-window.__ctModuleReady = false;
-document.getElementById("loginForm").addEventListener("submit", function (event) {
-  if (!window.__ctModuleReady) {
-    event.preventDefault();
-    var message = document.getElementById("loginMessage");
-    message.className = "message error";
     message.textContent = "O sistema de autenticação ainda está inicializando. Recarregue a página e tente novamente.";
   }
 });
@@ -245,6 +234,7 @@ function createClient(baseUrl, apiKey) {
 }
 </script>
 <script>
+const hadPasswordInUrl = Boolean(window.__ctHadCredentialsInUrl);
 const SUPABASE_URL = "https://fixiaftyvsrwdaxszina.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QUcwKvnauSQMU6gdooWjsg_qVOv-kRu";
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});

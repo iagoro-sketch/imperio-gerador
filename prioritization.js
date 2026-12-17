@@ -342,6 +342,91 @@
     return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
   }
 
+
+  function setHistoryStatus(message, tone='warn') {
+    window.__DWS_PRIORITY_HISTORY_STATUS__ = {message, tone};
+    const el = document.getElementById('priorityHistoryStatus');
+    if (el) {
+      el.textContent = message;
+      el.className = 'priority-history-status ' + tone;
+    }
+    if (typeof window.__DWS_PCD_SET_HISTORY_STATUS__ === 'function') {
+      window.__DWS_PCD_SET_HISTORY_STATUS__(message, tone === 'ok' ? 'production' : tone === 'error' ? 'error' : tone === 'test' ? 'test' : 'saving');
+    }
+  }
+
+  let historySaveSequence = 0;
+  async function persistDailyRouteSnapshot(mixStatus) {
+    const context = window.__DWS_PCD_HISTORY_CONTEXT__;
+    if (!context) return;
+    if (!context.operationDate || !context.dateSource) {
+      setHistoryStatus('Histórico não gravado: a data da operação não pôde ser identificada com segurança. O processamento ficou disponível apenas para teste.','test');
+      return;
+    }
+    if (!context.isD1) {
+      setHistoryStatus('MODO TESTE: operação ' + context.operationDate + '. A próxima data operacional esperada é ' + (context.expectedOperationDate || 'D+1') + '. Nenhum registro foi enviado ao histórico oficial.','test');
+      return;
+    }
+
+    const requestId = ++historySaveSequence;
+    setHistoryStatus('D+1 confirmado para ' + context.operationDate + '. Gravando rotas, mapas e pontuações no histórico oficial…','saving');
+    const priorities = (window.__DWS_PRIORITY_ITEMS__ || []).map(function (row) {
+      return {
+        route:row.route,routeName:row.routeName,routeSegments:row.routeSegments,routeKey:row.routeKey,
+        mapIds:row.mapIds,vehicle:row.vehicle,plate:row.plate,driver:row.driver,
+        score:row.score,baseScore:row.baseScore,priority:row.priority,priorityTier:row.priorityTier,
+        priorityClass:row.priorityClass,critical:row.critical,criticalRoute:row.criticalRoute,
+        deliveryCount:row.deliveryCount,mapCount:row.mapCount,mixSkuCount:row.mixSkuCount,
+        mixPct:row.mixPct,ocpBoxes:row.ocpBoxes,volume:row.volume,km:row.km,arrival:row.arrival,
+        matinal:row.matinal,metrics:row.metrics,coveragePct:row.coveragePct,reason:row.reason,
+        scoreDetails:row.scoreDetails
+      };
+    });
+    const historyPayload = {
+      schemaVersion:1,
+      routes:Array.isArray(context.routes) ? context.routes : [],
+      maps:Array.isArray(context.mapRows) ? context.mapRows : [],
+      extraMaps:Array.isArray(context.extraMaps) ? context.extraMaps : [],
+      warnings:Array.isArray(context.warnings) ? context.warnings : [],
+      priorities,
+      mixStatus:mixStatus || 'unavailable'
+    };
+    try {
+      const response = await fetch('/api/priority-history', {
+        method:'POST',
+        credentials:'same-origin',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          action:'save_daily_snapshot',
+          operationDate:context.operationDate,
+          sourceDateSource:context.dateSource,
+          sourceCsvFile:context.sourceCsvFile,
+          sourcePdfFile:context.sourcePdfFile,
+          routeCount:Number(context.routeCount)||0,
+          mapCount:Number(context.mapCount)||0,
+          pendingCount:Number(context.pendingCount)||0,
+          mixStatus:mixStatus || 'unavailable',
+          payload:historyPayload
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (requestId !== historySaveSequence) return;
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || 'O Supabase não confirmou a gravação do histórico.');
+      }
+      if (!result.saved) {
+        setHistoryStatus('Arquivo classificado como teste: operação ' + (result.operationDate || context.operationDate) + '; data D+1 esperada pelo servidor: ' + (result.expectedOperationDate || 'não informada') + '. Nada foi gravado no histórico oficial.','test');
+        return;
+      }
+      const snapshotId = result.snapshot && result.snapshot.id ? ' · ID ' + result.snapshot.id.slice(0,8) : '';
+      setHistoryStatus('SALVO NO HISTÓRICO OFICIAL: operação ' + context.operationDate + ' · ' + (result.snapshot?.route_count ?? context.routeCount) + ' rotas · ' + (result.snapshot?.map_count ?? context.mapCount) + ' mapas' + snapshotId + '.','ok');
+    } catch (error) {
+      if (requestId !== historySaveSequence) return;
+      console.warn('Histórico diário do roteirizador indisponível:', error);
+      setHistoryStatus('Não foi possível confirmar a gravação do histórico D+1. O cálculo foi mantido no painel. ' + (error.message || ''),'error');
+    }
+  }
+
   function setMixStatus(message, tone='warn') {
     window.__DWS_PRIORITY_MIX_STATUS__ = {message, tone};
     const el = document.getElementById('priorityMixStatus');
@@ -418,11 +503,13 @@
         setMixStatus('Mix diário por mapa atualizado: ' + mixByMap.size + ' mapas OCP; ' + matched + ' rotas com correspondência na priorização de ' + today + '.', 'ok');
       }
       originalFinalize.call(this, balanced, window.__DWS_PRIORITY_SOURCE__, recalcable);
+      await persistDailyRouteSnapshot(mixByMap.size ? 'available' : 'no_ocp_maps');
     } catch (error) {
       if (requestId !== mixRequestSequence) return;
       console.warn('Mix OCP do dia não disponível:', error);
       setMixStatus('Mix da carga do dia indisponível. Não será substituído por histórico. ' + (error.message || ''), 'warn');
       renderPriority();
+      await persistDailyRouteSnapshot('unavailable');
     }
   }
 
@@ -620,8 +707,12 @@
       '4. Critérios sem fonte aparecem como <b>N/D</b> e não recebem pontos artificiais.</p>'+
       '<div class="priority-legend"><span class="priority-class critical">CRÍTICA</span> Cadastro oficial de rotas críticas '+
       '<span class="priority-class normal">NORMAL</span> Demais rotas, ordenadas pelo score operacional.</div>'+
+      '<div id="priorityHistoryStatus" class="priority-history-status warn">Histórico D+1: aguardando validação da data da rota.</div>'+
       '<div id="priorityMixStatus" class="priority-mix-status warn">Mix OCP do dia: aguardando carregamento.</div>'+
       '<div class="alert show warn" style="margin-top:10px">A prioridade comercial foi retirada. O mix é consolidado pelos mapas vinculados a cada rota; não consulta histórico. Sem carga OCP do dia, o critério fica N/D.</div>';
+    const savedMixStatus = window.__DWS_PRIORITY_MIX_STATUS__;
+    const savedHistoryStatus = window.__DWS_PRIORITY_HISTORY_STATUS__;
+    if (savedHistoryStatus) setHistoryStatus(savedHistoryStatus.message, savedHistoryStatus.tone);
     const savedMixStatus = window.__DWS_PRIORITY_MIX_STATUS__;
     if (savedMixStatus) setMixStatus(savedMixStatus.message, savedMixStatus.tone);
   };
@@ -636,6 +727,11 @@
     '#priority .priority-class.critical{background:rgba(215,70,70,.2);color:#ff9d9d;border:1px solid rgba(255,125,125,.35)}',
     '#priority .priority-class.normal{background:rgba(84,130,175,.14);color:#acc7e3;border:1px solid rgba(132,167,202,.24)}',
     '#priority .priority-coverage,#priority .priority-details{display:block;font-size:9px;color:#94abc2;line-height:1.45;margin-top:3px;max-width:380px;white-space:normal}',
+    '#priority .priority-history-status{font-size:10px;line-height:1.5;margin-top:10px;padding:8px 10px;border-radius:7px;background:rgba(110,140,170,.10);color:#a9bfd5}',
+    '#priority .priority-history-status.ok{background:rgba(46,160,120,.12);color:#8fe0c0}',
+    '#priority .priority-history-status.test{background:rgba(190,145,60,.12);color:#e3c68b}',
+    '#priority .priority-history-status.saving{background:rgba(90,130,190,.12);color:#a8c8ec}',
+    '#priority .priority-history-status.error{background:rgba(190,70,70,.12);color:#ffb5b5}',
     '#priority .priority-mix-status{font-size:10px;line-height:1.5;margin-top:10px;padding:8px 10px;border-radius:7px;background:rgba(110,140,170,.10);color:#a9bfd5}',
     '#priority .priority-mix-status.ok{background:rgba(46,160,120,.12);color:#8fe0c0}',
     '#priority .priority-mix-status.warn{background:rgba(190,145,60,.12);color:#e3c68b}',

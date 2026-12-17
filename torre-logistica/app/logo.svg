@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="25" fill="#edf5ff"/><path d="M29 45h70l-8 18H37z" fill="#102b50"/><path d="M39 48h12v10H39zm19 0h12v10H58zm19 0h12v10H77z" fill="#4b98ef"/><path d="M55 63h18v37H55z" fill="#102b50"/><path d="M49 100h30" stroke="#102b50" stroke-width="7" stroke-linecap="round"/><path d="M64 18v15" stroke="#2675d8" stroke-width="5" stroke-linecap="round"/><circle cx="64" cy="16" r="5" fill="#2675d8"/><path d="M37 30a38 38 0 0 1 54 0M27 22a52 52 0 0 1 74 0" fill="none" stroke="#2675d8" stroke-width="4" stroke-linecap="round"/><path d="M28 109c20 9 52 9 72-1" fill="none" stroke="#2675d8" stroke-width="4" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 190" role="img" aria-labelledby="title">
+<title id="title">Control Tower — Logística Inteligente</title>
+<defs><linearGradient id="ctblue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22c4df"/><stop offset="1" stop-color="#0873c9"/></linearGradient></defs>
+<g fill="none" stroke="url(#ctblue)" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M202 14v16M184 30h36M177 42h50M184 51h37M192 59v69M213 59v69" stroke-width="5"/>
+  <path d="M187 38c3-5 9-8 16-8s13 3 16 8M181 47h47l-5 12h-37z" stroke-width="4"/>
+  <path d="M193 128l-5 10h30l-5-10" stroke-width="4"/>
+  <path d="M113 128c21 20 62 23 104 12 33-8 56-25 70-45" stroke-width="7"/>
+  <path d="M277 94l14-4-5 14" stroke-width="5"/>
+  <path d="M112 128c-9-9-14-19-15-30" stroke-width="3" opacity=".55"/>
+</g>
+<text x="210" y="168" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" letter-spacing="4" fill="#102d53">CONTROL <tspan fill="#087bc8" font-weight="400">TOWER</tspan></text>
+<text x="210" y="185" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="8.5" letter-spacing="2.8" fill="#54708f">LOGÍSTICA INTELIGENTE</text>
+</svg>

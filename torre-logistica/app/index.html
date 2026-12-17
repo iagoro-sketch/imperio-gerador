@@ -336,6 +336,49 @@ $("logoutBtn").addEventListener("click",async()=>{await supabase.auth.signOut();
 $("mobileMenu").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
 function setActive(route){document.querySelectorAll(".nav a").forEach(a=>a.classList.toggle("active",a.dataset.route===route));$("sidebar").classList.remove("open");}
 function pageHeader(title,subtitle,action){return '<div class="page-head"><div><h1>'+title+'</h1><p>'+subtitle+'</p></div>'+(action||"")+'</div>';}
+async function towerApiCall(action,payload={}){
+ const response=await fetch(SUPABASE_URL+"/functions/v1/control-tower-agent-api",{
+  method:"POST",
+  headers:{
+   "Content-Type":"application/json",
+   "apikey":SUPABASE_KEY,
+   "Authorization":"Bearer "+(session?.access_token||"")
+  },
+  body:JSON.stringify({action,...payload})
+ });
+ const data=await response.json().catch(()=>({error:"Resposta inválida da API da Control Tower."}));
+ if(!response.ok)throw new Error(data.error||"Falha ao consultar a Control Tower.");
+ return data;
+}
+async function refreshTowerAgentStatus(){
+ const title=$("agentConnectionTitle"),detail=$("agentConnectionDetail");
+ if(!title||!detail)return;
+ title.className="status warn";title.textContent="CONSULTANDO AGENTES";
+ detail.textContent="Atualizando estado dos computadores autorizados…";
+ try{
+  const result=await towerApiCall("job_list");
+  const agents=result.agents||[];
+  if(!agents.length){
+   title.className="status warn";title.textContent="AGUARDANDO PRIMEIRO CONTATO";
+   detail.textContent="O agente será reconhecido após receber a atualização 3.2.263.";
+   return;
+  }
+  const online=agents.filter(a=>a.online);
+  title.className=online.length?"status ok":"status warn";
+  title.textContent=online.length?online.length+" COMPUTADOR(ES) ONLINE":"AGENTE OFFLINE";
+  detail.textContent=agents.map(a=>{
+   const label=a.slot_code==="ADM"?"PC ADM":a.slot_code==="PUXADA"?"PC Logística":(a.display_name||"Computador");
+   const pc=a.hostname?" · "+a.hostname:"";
+   const version=a.agent_version?" · v"+a.agent_version:"";
+   const prom=a.calibration_ready?" · Promax pronto":" · Promax aguardando";
+   return label+(a.online?" · Online":" · Offline")+pc+version+prom;
+  }).join(" | ");
+ }catch(error){
+  title.className="status warn";title.textContent="NÃO FOI POSSÍVEL CONSULTAR";
+  detail.textContent=error.message||"Falha ao consultar o serviço do agente.";
+ }
+}
+
 async function getCounts(){
  const names=["operational_batches","route_maps","generated_documents"];const counts={};
  for(const name of names){const r=await supabase.from(name).select("id",{count:"exact",head:true});if(r.error)throw r.error;counts[name]=r.count||0;}
@@ -348,13 +391,13 @@ async function renderModule(){
  if(batches.error)throw batches.error;
  cachedBatches=batches.data||[];
  $("mainContent").innerHTML=pageHeader("Desmembramento de Vales","Rotina de consulta, organização dos mapas e preparação dos documentos para impressão.",'<span class="pill">MÓDULO OPERACIONAL</span>')+
- '<section class="panel blue-top agent-overview"><div class="agent-overview-main"><div class="agent-symbol">⌘</div><div><div class="agent-kicker">AUTOMAÇÃO OPERACIONAL</div><h2>Agente de rotinas Promax</h2><p>A proposta é conectar o agente ao Promax para consultar as rotinas autorizadas, trazer os arquivos para a Control Tower, organizar os mapas e encaminhar os documentos para impressão.</p></div></div><div class="agent-state"><span class="status warn">INTEGRAÇÃO PENDENTE</span><small>Agente ainda não conectado a este módulo</small></div></section>'+
+ '<section class="panel blue-top agent-overview"><div class="agent-overview-main"><div class="agent-symbol">⌘</div><div><div class="agent-kicker">AUTOMAÇÃO OPERACIONAL</div><h2>Agente de rotinas Promax</h2><p>A proposta é conectar o agente ao Promax para consultar as rotinas autorizadas, trazer os arquivos para a Control Tower, organizar os mapas e encaminhar os documentos para impressão.</p></div></div><div class="agent-state" id="agentConnectionStatus"><span id="agentConnectionTitle" class="status warn">CONSULTANDO AGENTES</span><small id="agentConnectionDetail">Atualizando estado dos computadores autorizados…</small><button type="button" class="btn-light" id="refreshAgentStatus">Atualizar status</button></div></section>'+
  '<section class="panel"><div class="panel-head"><h2>Fluxo automatizado</h2><span class="hint">ETAPAS PREVISTAS</span></div><div class="agent-steps">'+
  '<div class="agent-step"><span class="agent-step-number">01</span><div><b>Acessar o Promax</b><small>Usar uma sessão autorizada e abrir a rotina correta.</small></div></div>'+
  '<div class="agent-step"><span class="agent-step-number">02</span><div><b>Coletar os arquivos</b><small>Buscar os PCFs das rotinas selecionadas.</small></div></div>'+
  '<div class="agent-step"><span class="agent-step-number">03</span><div><b>Alimentar a Control Tower</b><small>Interpretar mapas e aplicar as regras do desmembramento.</small></div></div>'+
  '<div class="agent-step"><span class="agent-step-number">04</span><div><b>Gerar e imprimir</b><small>Produzir os documentos e enviar para a impressora autorizada.</small></div></div></div>'+
- '<div class="agent-bridge-note"><strong>Estado da integração:</strong> localizei os serviços do Painel Armazém na Cloudflare, mas o código acessível do <em>workstation-armazem</em> é uma aplicação web com APIs próprias; não encontrei nele um executor de navegador/Promax. Por isso, a automação e a impressão ainda não estão habilitadas nesta tela.</div></section>'+
+ '<div class="agent-bridge-note"><strong>Integração em andamento:</strong> a Control Tower já valida os tokens existentes do Painel Armazém e mantém uma fila de tarefas separada da Puxada. A primeira atualização do agente envia apenas presença e estado do computador; a coleta PCF, as regras de desmembramento e a impressão ainda serão implementadas e homologadas como uma rotina própria.</div></section>'+
  '<div class="agent-workspace-grid"><section class="panel blue-top"><div class="panel-head"><h2>Recebimento manual de arquivos</h2><span class="hint">ALTERNATIVA TEMPORÁRIA</span></div>'+
  '<p class="manual-upload-intro">Enquanto a conexão com o agente é preparada, você pode enviar os arquivos PCF para testar o recebimento e o registro dos lotes.</p>'+
  '<label class="dropzone" id="dropzone"><input id="filesInput" type="file" multiple accept=".pcf,.pdf,.csv,.txt" hidden><div class="upload-icon">⇧</div><strong>Arraste os arquivos aqui ou selecione no computador</strong><p>PCF, PDF, CSV ou TXT · até 50 MB por arquivo</p><span class="btn-light">Selecionar arquivos</span></label><div id="selectedFiles" class="file-list"></div>'+
@@ -394,6 +437,8 @@ async function renderModule(){
    notify(success+" arquivo(s) recebido(s) e registrado(s).");await renderModule();
   }catch(error){notify(error.message||"Erro durante o envio.");button.disabled=false;button.textContent="Enviar arquivos";}
  });
+ $("refreshAgentStatus").addEventListener("click",refreshTowerAgentStatus);
+ await refreshTowerAgentStatus();
 }
 
 async function renderAdmin(){

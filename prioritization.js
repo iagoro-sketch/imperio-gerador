@@ -198,8 +198,8 @@
       const matinal = Number(x.routeMatinal || 0);
       const vehicleType = clean(x.vehicleType || field(x, ['Tipo Veículo','Tipo Veiculo','Tipo de veículo','Tipo']).value);
       const isVan = /van(s)?|furg[aã]o/i.test(vehicleType);
-      const routeForType = norm([route, ...(routeSegments || []), x.routeLabel || ''].join(' '));
-      const isRetira = /(^|\\s)retira(s)?(\\s|$)/.test(routeForType);
+      const routeForType = norm([route, ...(routeSegments || []), x.routeLabel || '', vehicleType].join(' '));
+      const isRetira = /(^| )retira(s)?( |$)/.test(routeForType);
       // A classificação operacional tem precedência sobre volume, score ou criticidade.
       // Grupo 0: caminhões; 1: vans; 2: diretas; 3: retiras.
       const isDirect = deliveryCount === 1 && !isVan && !isRetira;
@@ -261,7 +261,6 @@
         isVan,
         isDirect,
         isRetira,
-        priorityGroup,
         plate:plateValue || x.plate,
         volume,km,arrival,deliveryCount,mapCount,ocpBoxes,
         mixPct:mix.value == null ? null : num(mix.value),

@@ -43,6 +43,24 @@
   }
   function clean(v) { return String(v == null ? '' : v).replace(/^\uFEFF/, '').trim(); }
   function plateKey(v) { return clean(v).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+  function splitRouteNames(value) {
+    const source = Array.isArray(value) ? value.join(' / ') : String(value == null ? '' : value);
+    const seen = new Set();
+    return source.split(/[\/;|_\r\n]+/).map(function (part) { return clean(part); })
+      .filter(Boolean).filter(function (part) {
+        const key = norm(part);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }
+  function routeIdentity(routeName, maps, sourceRow) {
+    const parts = splitRouteNames(routeName).map(norm).sort();
+    const ids = (maps || []).map(function (x) { return clean(x.map || x.map_id).replace(/\D/g,''); }).filter(Boolean).sort();
+    return parts.join(' / ') + (ids.length ? ' :: MAP ' + ids.join(',') : ' :: ROW ' + String(sourceRow || 'N/D'));
+  }
+
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
       return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]);
@@ -129,7 +147,8 @@
     const c = {
       route:findCol(headers,['Número Rota','Numero Rota','Nº Rota','Num Rota','Número da Rota']),
       plate:findCol(headers,['Placa','Veículo Placa','Placa Veículo']),
-      routeName:findCol(headers,['Nome','Nome Rota','Rota']),
+      routeName:findCol(headers,['Nome Rota','Rotas','Rota','Nome']),
+      routeExtra:findCol(headers,['Outras Rotas','Rota Adicional','Rotas Adicionais','Rota 2']),
       vehicleType:findCol(headers,['Tipo Veículo','Tipo Veiculo','Veículo']),
       driver:findCol(headers,['Motorista','Nome Motorista']),
       duration:findCol(headers,['Tempo em Rota (HH:MM:SS)','Tempo em Rota']),
@@ -139,9 +158,9 @@
       deliveries:findCol(headers,['Quantidade Entregas','Quant. Par','Quantidade de Entregas']),
       date:findCol(headers,['Data Roteiro'])
     };
-    const required = ['route','plate'];
+    const required = ['route','plate','routeName'];
     const missing = required.filter(function (k) { return c[k] < 0; });
-    if (missing.length) throw new Error('Não encontrei as colunas obrigatórias Número Rota e Placa no CSV.');
+    if (missing.length) throw new Error('Não encontrei as colunas obrigatórias Número Rota, Placa e Nome Rota no CSV. A priorização agora é por rota, não por placa.');
     const out = [];
     rows.slice(1).forEach(function (r, i) {
       const routeValue = clean(r[c.route]);
@@ -153,7 +172,8 @@
         routeNumber:routeNumber,
         routeLabel:routeValue,
         plate:plate,
-        routeName:c.routeName >= 0 ? clean(r[c.routeName]) : '',
+        routeName:[c.routeName >= 0 ? clean(r[c.routeName]) : '',c.routeExtra >= 0 ? clean(r[c.routeExtra]) : ''].filter(Boolean).join(' / '),
+        routeSegments:splitRouteNames([c.routeName >= 0 ? clean(r[c.routeName]) : '',c.routeExtra >= 0 ? clean(r[c.routeExtra]) : ''].filter(Boolean).join(' / ')),
         vehicleType:c.vehicleType >= 0 ? clean(r[c.vehicleType]) : '',
         driver:c.driver >= 0 ? clean(r[c.driver]) : '',
         duration:c.duration >= 0 ? clean(r[c.duration]) : '',
@@ -166,7 +186,7 @@
       });
     });
     if (!out.length) throw new Error('Não encontrei linhas válidas com Número Rota e Placa.');
-    out.sort(function (a,b) { return a.routeNumber - b.routeNumber || a.plate.localeCompare(b.plate); });
+    out.sort(function (a,b) { return a.routeNumber - b.routeNumber || a.routeName.localeCompare(b.routeName,'pt-BR'); });
     return out;
   }
 
@@ -490,9 +510,9 @@
     matinalScaleFound = !!data.found;
     matinalScaleSource = data.sourceFile || '';
     setText('pcdmScaleState', data.found
-      ? data.assignmentCount + ' veículos · escala ' + month + ' · ' + (data.sourceFile || 'fonte oficial')
+      ? data.assignmentCount + ' veículos · referência ' + month + ' · ' + (data.sourceFile || 'fonte oficial')
       : 'Nenhuma escala oficial cadastrada para ' + month + '.');
-    if (data.found) setText('pcdmScaleName', data.sourceFile || 'Escala oficial carregada');
+    if (data.found) setText('pcdmScaleName', data.sourceFile || 'Escala oficial de veículos carregada');
     return matinalScaleFound;
   }
   async function importOfficialMatinalScale() {
@@ -505,7 +525,7 @@
     if (!file) throw new Error('Selecione o arquivo oficial da escala mensal.');
     if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Informe o mês de referência da escala.');
     try {
-      setStatus('Lendo a escala oficial protegida e identificando as placas por matinal...', '');
+      setStatus('Lendo a escala oficial protegida e identificando os veículos de cada turno...', '');
       var assignments = await parseOfficialMatinalScale(file, password);
       var saved = await matinalApi({
         action:'save_matinals',
@@ -524,11 +544,11 @@
       });
       setText('pcdmScaleName',file.name + ' · ' + assignments.length + ' veículos');
       setText('pcdmScaleState','Escala ' + month + ' salva · 1º: ' + counts[0] + ' · 2º: ' + counts[1] + ' · 3º: ' + counts[2]);
-      setStatus('Escala oficial salva para ' + month + '. A Priorização já pode aplicar o matinal por placa.','success');
+      setStatus('Escala oficial de veículos salva para ' + month + '. Ela fica como referência operacional; o matinal não será transferido para uma rota apenas pela placa.','success');
       if (result && monthFromDate(result.date) === month) {
         applyMatinalsToResult(result, true);
         publishPriorityToEngine(result);
-        setStatus('Escala oficial atualizada e aplicada novamente à priorização do dia.','success');
+        setStatus('Escala oficial atualizada. A priorização mantém matinal N/D até haver vínculo mensal explícito entre rota e turno.','success');
       }
     } finally {
       if (passwordInput) passwordInput.value = '';
@@ -536,16 +556,15 @@
     }
   }
   function applyMatinalsToResult(data, found) {
+    // A escala atual relaciona veículos/placas aos horários, não rotas.
+    // Como um veículo pode assumir outra rota, não transportamos esse horário
+    // para o cálculo. O matinal permanece N/D até existir vínculo rota → matinal.
     data.rows = (data.rows || []).map(function (row) {
-      var scale = matinalAssignments.get(plateKey(row.plate));
-      return Object.assign({}, row, {
-        matinal: found && scale ? Number(scale.matinal) : null,
-        matinalShift: found && scale ? clean(scale.shift) : ''
-      });
+      return Object.assign({}, row, { routeMatinal:null, matinal:null, matinalShift:'' });
     });
     data.matinalScaleFound = !!found;
     data.matinalScaleMonth = matinalScaleMonth;
-    data.matinalUnmatchedCount = data.rows.filter(function (row) { return !row.matinal; }).length;
+    data.matinalUnmatchedCount = data.rows.length;
     return data;
   }
 
@@ -662,18 +681,29 @@
     mapByPlate.forEach(function (list) {
       list.sort(function (a,b) { return Number(a.map) - Number(b.map); });
     });
+    const routeCountByPlate = new Map();
+    routes.forEach(function (r) { routeCountByPlate.set(r.plate,(routeCountByPlate.get(r.plate)||0)+1); });
     const routePlates = new Set(routes.map(function (r) { return r.plate; }));
     const rows = routes.map(function (r) {
-      const maps = mapByPlate.get(r.plate) || [];
+      const allMaps = mapByPlate.get(r.plate) || [];
+      const ambiguousPlate = (routeCountByPlate.get(r.plate) || 0) > 1;
+      // Se a mesma placa aparece em várias linhas de rota, não replica os mapas
+      // em todas elas: isso duplicaria entregas e mix. O vínculo fica pendente.
+      const maps = ambiguousPlate ? [] : allMaps;
       const vehicle = matrix.get(r.plate) || '';
+      const routeSegments = r.routeSegments || splitRouteNames(r.routeName);
       return Object.assign({},r,{
         vehicle:vehicle,
         maps:maps,
+        mapIds:maps.map(function (x) { return String(x.map).replace(/\\D/g,''); }).filter(Boolean),
+        routeSegments:routeSegments,
+        routeKey:routeIdentity(r.routeName,maps,r.sourceRow),
         map:maps.length ? maps[0].map : '',
         warnings:[
           !vehicle ? 'Placa fora da matriz de veículos' : '',
-          !maps.length ? 'Placa sem mapa no PDF' : '',
-          maps.length > 1 ? 'Mais de um mapa associado à placa' : ''
+          ambiguousPlate ? 'Placa aparece em mais de uma rota; mapas não foram duplicados entre as linhas' : '',
+          !maps.length && !ambiguousPlate ? 'Placa sem mapa no PDF' : '',
+          maps.length > 1 ? 'Vários mapas associados ao grupo de rota' : ''
         ].filter(Boolean)
       });
     });
@@ -1101,6 +1131,10 @@
         vehicle: clean(r.vehicle),
         plate: plateKey(r.plate),
         route: clean(r.routeName),
+        routeName: clean(r.routeName),
+        routeSegments: Array.isArray(r.routeSegments) ? r.routeSegments : splitRouteNames(r.routeName),
+        routeKey: clean(r.routeKey),
+        mapIds: Array.isArray(r.mapIds) ? r.mapIds : (r.maps || []).map(function (m) { return String(m.map || '').replace(/\\D/g,''); }),
         driver: clean(r.driver),
         volume: Number(r.volume) > 0 ? Number(r.volume) : null,
         km: Number(r.km) > 0 ? Number(r.km) : null,
@@ -1108,8 +1142,10 @@
         duration: clean(r.duration),
         deliveryCount: maps > 0 ? maps : (deliveries > 0 ? deliveries : null),
         mapCount: maps,
-        matinal: Number(r.matinal) >= 1 && Number(r.matinal) <= 3 ? Number(r.matinal) : null,
-        matinalShift: clean(r.matinalShift)
+        // Não herdar matinal da placa/frota. O critério só será pontuado com vínculo explícito à rota.
+        routeMatinal: Number(r.routeMatinal) >= 1 && Number(r.routeMatinal) <= 3 ? Number(r.routeMatinal) : null,
+        matinal: null,
+        matinalShift: ''
       };
     });
     window.__DWS_PCD_PRIORITY_ROWS__ = rows.map(function (r) { return Object.assign({},r); });
@@ -1155,8 +1191,8 @@
       }
       if (!scaleFound) {
         statusMessages.push('A escala oficial de ' + scaleMonth + ' não está cadastrada; o critério matinal ficará N/D.');
-      } else if (result.matinalUnmatchedCount > 0) {
-        statusMessages.push(result.matinalUnmatchedCount + ' rota(s) não encontraram placa na escala oficial; matinal N/D nessas rotas.');
+      } else {
+        statusMessages.push('Escala mensal de veículos localizada, mas não vinculada à pontuação por rota; matinal permanece N/D até existir relação rota-turno.');
       }
       if (statusMessages.length) {
         setStatus(statusMessages.join(' '),'error');

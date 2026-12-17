@@ -1243,8 +1243,11 @@
         km: Number(r.km) > 0 ? Number(r.km) : null,
         arrival: clean(r.arrival),
         duration: clean(r.duration),
-        deliveryCount: maps > 0 ? maps : (deliveries > 0 ? deliveries : null),
+        // Entregas/paradas vêm do CSV do PCD; mapas são uma dimensão separada.
+        // Não usar a quantidade de mapas como substituta quando o PCD informa entregas.
+        deliveryCount: deliveries > 0 ? deliveries : (maps > 0 ? maps : null),
         mapCount: maps,
+        vehicleType: clean(r.vehicleType),
         // Não herdar matinal da placa/frota. O critério só será pontuado com vínculo explícito à rota.
         routeMatinal: Number(r.routeMatinal) >= 1 && Number(r.routeMatinal) <= 3 ? Number(r.routeMatinal) : null,
         matinal: null,

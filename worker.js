@@ -336,7 +336,7 @@ export default {
       headers.set('pragma', 'no-cache');
       headers.set('expires', '0');
 
-      const shell = await asset.text();
+      const shell = (await asset.text()).replace("fetch('./app-v34.b64?v=35-10-35',{cache:'no-store'})", "fetch('./app-v34.b64?v=35-10-35',{cache:'default'})");
       const start = shell.indexOf("const patch='");
       const end = start >= 0 ? shell.indexOf("';", start) : -1;
       if (start < 0 || end < 0) {

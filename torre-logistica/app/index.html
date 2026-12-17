@@ -416,7 +416,7 @@ async function refreshTowerAgentStatus(){
   const agents=result.agents||[];
   if(!agents.length){
    title.className="status warn";title.textContent="AGUARDANDO PRIMEIRO CONTATO";
-   detail.textContent="O agente será reconhecido após receber a atualização 3.2.263.";
+   detail.textContent="O agente será reconhecido após receber a atualização 3.2.264.";
    return;
   }
   const online=agents.filter(a=>a.online);

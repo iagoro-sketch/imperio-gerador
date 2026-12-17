@@ -8,43 +8,46 @@ Símbolo: torre de monitoramento estilizada com órbita de acompanhamento, confo
 O app está isolado em `torre-logistica/app/`, sem alterar a aplicação existente do Painel Roteirizador na raiz do repositório.
 
 ## Módulo atual
-O único módulo nesta etapa é **Desmembramento de Vales**.
+O único módulo visível nesta etapa é **Desmembramento de Vales**. A aplicação abre diretamente nele; não há Dashboard separado.
 
 ### Disponível nesta versão
 - Tela de login integrada ao Supabase Auth.
-- Dashboard de acompanhamento.
-- Recebimento múltiplo de arquivos PCF/PDF/CSV/TXT.
-- Registro de data operacional distinta do horário de recebimento.
+- Menu de perfil compacto; Administração aparece somente para o perfil `admin`.
+- Recebimento múltiplo manual de arquivos PCF/PDF/CSV/TXT como contingência.
 - Marcação explícita de lotes de teste/históricos.
 - Armazenamento privado no bucket `torre-logistica`.
-- Consulta de arquivos recebidos e indicadores de lotes/mapas/documentos.
-- Área de Administração condicionada ao perfil `admin` e protegida também pelas políticas RLS existentes.
+- Consulta dos arquivos recebidos e seus estados.
 - Favicon e logo vetoriais.
 
+A data operacional foi retirada da interface. O schema atual ainda exige o campo `operational_date`; o app o preenche internamente com a data de recebimento para manter compatibilidade, sem apresentar ou solicitar D+1 ao usuário.
+
+### Integração do agente — pendente
+A tela do módulo já está estruturada para o fluxo pretendido:
+1. Acessar uma sessão autorizada do Promax.
+2. Consultar as rotinas definidas.
+3. Coletar os arquivos PCF e alimentar a Control Tower.
+4. Aplicar as regras homologadas do desmembramento.
+5. Gerar os documentos e encaminhar para impressão em uma estação autorizada.
+
+A integração ainda não está conectada. A análise dos Workers da conta encontrou os serviços `workstation-armazem` e `painel-armaz-m`, mas o código disponível do primeiro é de uma aplicação web/API e não contém um executor de navegador para Promax; o segundo está publicado como assets estáticos, sem código de agente disponível para inspeção. Não há, portanto, base técnica suficiente para afirmar que o agente existente já pode ser acionado pela Control Tower.
+
+O recebimento manual permanece disponível como contingência. A aplicação não simula a execução do agente nem o envio para impressão.
+
 ### Ainda não homologado
-O recebimento de arquivos e o registro de lotes estão implementados. **A leitura automática do conteúdo dos PCFs, a associação dos mapas, a regra de antecipado TT, a montagem dos blocos A:R / T:AK e a geração fiel dos documentos para impressão ainda não estão implementadas/homologadas nesta versão.** A interface informa esse limite e não simula resultados.
+A leitura automática do conteúdo dos PCFs, a associação dos mapas, a regra de antecipado TT, a montagem dos blocos A:R / T:AK e a geração fiel dos documentos para impressão ainda não estão implementadas/homologadas nesta versão.
 
-## Configuração inicial de acesso
-O projeto Supabase está vazio de usuários no momento desta publicação. Para habilitar o primeiro login:
-1. No Supabase Dashboard, acesse Authentication > Users e crie o usuário com e-mail `gabriely@controltower.local`, senha definida pela administradora e e-mail confirmado.
-2. Copie o UUID do usuário criado.
-3. Execute no SQL Editor, substituindo o UUID:
-   ```sql
-   insert into public.profiles (id, email, full_name, role)
-   values ('UUID_DO_USUARIO', 'gabriely@controltower.local', 'Gabriely', 'admin')
-   on conflict (id) do update
-   set email = excluded.email, full_name = excluded.full_name, role = 'admin';
-   ```
-4. Na tela de login, use o nome de usuário `Gabriely`; a aplicação o converte para o e-mail acima.
-
-A senha não é armazenada no código-fonte nem no repositório. A aplicação usa o fluxo Supabase Auth e as políticas RLS já existentes para restringir as ações administrativas.
+## Acesso
+- Usuário administrador: `Gabriely`.
+- O perfil `admin` foi configurado na tabela `profiles` e vinculado à conta Supabase Auth.
+- Novos usuários e permissões continuam sendo administrados pelo Supabase até a implementação da gestão de contas dentro da página Administração.
+- A senha não é armazenada no código-fonte nem no repositório.
 
 ## Infraestrutura
 - Supabase projeto `fixiaftyvsrwdaxszina`, região `sa-east-1`.
 - Cloudflare Worker `control-tower`.
 - Repositório: `iagoro-sketch/imperio-gerador`.
-- Endereço inicial de publicação: `https://control-tower.gabrielysilva27.workers.dev`.
-- O endereço `workers.dev` é um subdomínio Cloudflare. Não havia zona/domínio personalizado registrado nesta conta durante a publicação.
+- Endereço: `https://control-tower.gabrielysilva27.workers.dev`.
+- O endereço `workers.dev` é um subdomínio Cloudflare. Ainda não há domínio personalizado vinculado à conta.
 
 ## Arquivos
 - `app/index.html`: interface.

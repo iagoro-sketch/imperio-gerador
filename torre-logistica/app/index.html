@@ -68,7 +68,7 @@
    <p>Centralize o acompanhamento dos processos logísticos, acompanhe o recebimento dos arquivos e mantenha cada etapa visível.</p>
    <div class="login-tag">VISIBILIDADE · RASTREABILIDADE · CONTROLE</div>
   </div>
-  <form id="loginForm" class="login-form">
+  <form id="loginForm" class="login-form" method="post" action="/" autocomplete="on">
    <span class="restricted">ACESSO RESTRITO</span>
    <h2>Acesse sua conta</h2>
    <p class="intro">Entre para continuar o acompanhamento da operação.</p>
@@ -107,8 +107,31 @@
  </section>
 </div>
 <div id="toast" class="toast hidden"></div>
+<script>
+window.__ctModuleReady = false;
+document.getElementById("loginForm").addEventListener("submit", function (event) {
+  if (!window.__ctModuleReady) {
+    event.preventDefault();
+    var message = document.getElementById("loginMessage");
+    message.className = "message error";
+    message.textContent = "O componente de autenticação não carregou corretamente. Atualize a página (Ctrl+F5) e tente novamente. Sua senha não foi enviada.";
+  }
+});
+</script>
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+let createClient;
+try {
+  ({ createClient } = await import("https://esm.sh/@supabase/supabase-js@2"));
+} catch (primaryError) {
+  try {
+    ({ createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"));
+  } catch (fallbackError) {
+    const message = document.getElementById("loginMessage");
+    message.className = "message error";
+    message.textContent = "Não foi possível carregar o componente seguro de autenticação. Verifique a conexão e recarregue a página.";
+    throw fallbackError;
+  }
+}
 // Never keep credentials or tokens in the URL. Query parameters are removed before any auth request.
 const hadPasswordInUrl = Boolean(window.__ctHadCredentialsInUrl);
 const SUPABASE_URL = "https://fixiaftyvsrwdaxszina.supabase.co";
@@ -166,6 +189,7 @@ $("loginForm").addEventListener("submit",async e=>{
  }catch(error){showLoginMessage(error.message||"Não foi possível entrar. Confira seu usuário e senha.","error");}
  finally{button.disabled=false;button.textContent="Entrar";}
 });
+window.__ctModuleReady = true;
 $("logoutBtn").addEventListener("click",async()=>{await supabase.auth.signOut();session=null;profile=null;showLogin();});
 $("mobileMenu").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
 $("opDateTop").textContent="DATA OPERACIONAL · "+dateBR(tomorrowISO())+" (D+1)";

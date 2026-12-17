@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Torre Logística · Desmembramento de Vales</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+:root{--navy:#102b50;--blue:#2675d8;--sky:#eaf3ff;--ink:#1b2c43;--muted:#718198;--line:#e7edf4;--bg:#f6f9fc;--white:#fff;--green:#16845b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.shell{min-height:100vh;display:grid;grid-template-columns:224px 1fr}.side{background:#fff;border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;gap:28px}.brand{display:flex;align-items:center;gap:10px;padding:2px 7px}.brand img{width:38px;height:38px}.brand strong{display:block;color:var(--navy);font-size:15px;letter-spacing:.2px}.brand small{display:block;color:#8291a5;font-size:10px;letter-spacing:1.5px;margin-top:2px}.navlabel{padding:0 10px;color:#a0adbd;font-size:10px;font-weight:700;letter-spacing:1.3px}.navitem{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;color:#607189;font-weight:550}.navitem.active{background:#edf5ff;color:var(--blue)}.navitem span{width:18px;text-align:center;font-size:16px}.sidefoot{margin-top:auto;padding:12px;border:1px solid var(--line);border-radius:10px;color:#8492a4;font-size:11px;line-height:1.5}
+main{padding:28px 34px;max-width:1440px;width:100%;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}.crumb{color:#8997a9;font-size:12px}.crumb b{color:#44566d;font-weight:600}.user{display:flex;align-items:center;gap:9px;color:#63748a;font-size:12px}.avatar{width:30px;height:30px;border-radius:50%;background:#e6f0ff;color:#2469bd;display:grid;place-items:center;font-weight:700}
+h1{font-size:25px;letter-spacing:-.7px;margin:0;color:var(--navy)}.subtitle{color:var(--muted);margin:6px 0 0;font-size:13px}.headrow{display:flex;justify-content:space-between;align-items:end;margin-bottom:19px}.datepill{font-size:11px;color:#4d6e95;background:#edf4fc;border:1px solid #dce9f8;padding:7px 11px;border-radius:7px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.metric{height:78px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:13px 15px;display:flex;align-items:center;gap:12px}.metric .ico{width:34px;height:34px;border-radius:9px;background:#edf5ff;color:#3279ca;display:grid;place-items:center;font-size:16px}.metric small{display:block;color:#8190a3;font-size:11px}.metric b{display:block;font-size:19px;color:var(--navy);margin-top:1px;letter-spacing:-.4px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:19px;margin-bottom:15px}.panelhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.panelhead h2{font-size:14px;margin:0;color:var(--navy)}.hint{color:#8b99aa;font-size:11px}
+.upload{border:1.5px dashed #c8d9ed;border-radius:10px;background:#f9fbfe;padding:22px;text-align:center;cursor:pointer;transition:.15s}.upload:hover,.upload.drag{border-color:#4388d6;background:#f2f7ff}.upload .upico{font-size:22px;color:#4384cc;margin-bottom:5px}.upload b{display:block;color:#385675;font-size:13px}.upload p{margin:5px 0 10px;color:#8997a8;font-size:11px}.choose{display:inline-block;background:#fff;border:1px solid #d7e2ef;border-radius:7px;padding:7px 12px;color:#316fb6;font-size:11px;font-weight:650}
+.fields{display:flex;gap:10px;align-items:end;margin-top:14px}.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:10px;color:#8190a3;font-weight:650;letter-spacing:.3px}.field input{height:34px;border:1px solid #dfe7f0;border-radius:7px;padding:0 10px;color:#40536b;font:12px inherit;background:#fff}.field.grow{flex:1}.btn{border:0;background:var(--blue);color:white;border-radius:7px;padding:9px 15px;font-size:11px;font-weight:650;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}.fileline{display:none;margin-top:12px;padding:9px 11px;background:#f1f7ff;border-radius:7px;color:#43698f;font-size:11px;text-align:left}.fileline.show{display:block}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:11px}th{text-align:left;color:#8a98aa;font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line)}td{padding:11px 10px;border-bottom:1px solid #f0f3f7;color:#52647a}tr:last-child td{border-bottom:0}.empty{text-align:center;padding:24px 8px;color:#9aa7b6}
+.note{background:#f5f9ff;border:1px solid #e1edfa;border-radius:9px;padding:11px 13px;color:#6d829b;font-size:11px;line-height:1.5}.note b{color:#496c94}
+@media(max-width:850px){.shell{grid-template-columns:1fr}.side{display:none}main{padding:20px 15px}.cards{grid-template-columns:repeat(2,1fr)}.headrow{align-items:start;gap:12px;flex-direction:column}.fields{flex-wrap:wrap}.field.grow{min-width:100%}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+ <div class="brand"><img src="./logo.svg" alt=""><div><strong>TORRE LOGÍSTICA</strong><small>OPERAÇÃO & CONTROLE</small></div></div>
+ <div><div class="navlabel">OPERAÇÃO</div><div class="navitem active"><span>▦</span>Desmembramento de vales</div></div>
+ <div class="sidefoot">Plataforma operacional<br><b style="color:#58718e">Módulo inicial · 2026</b></div>
+</aside>
+<main>
+ <div class="top"><div class="crumb">Torre Logística <span style="padding:0 7px">/</span> <b>Desmembramento de vales</b></div><div class="user"><div class="avatar">TL</div>Ambiente de desenvolvimento</div></div>
+ <div class="headrow"><div><h1>Desmembramento de vales</h1><p class="subtitle">Recebimento de PCFs, conferência dos mapas e preparação dos documentos.</p></div><div class="datepill">PROCESSAMENTO D+1</div></div>
+ <div class="cards">
+  <div class="metric"><div class="ico">▤</div><div><small>Lotes recebidos</small><b>—</b></div></div>
+  <div class="metric"><div class="ico">⌖</div><div><small>Mapas identificados</small><b>—</b></div></div>
+  <div class="metric"><div class="ico">✓</div><div><small>Documentos prontos</small><b>—</b></div></div>
+  <div class="metric"><div class="ico">◷</div><div><small>Último recebimento</small><b style="font-size:14px;margin-top:5px">Sem dados</b></div></div>
+ </div>
+ <section class="panel">
+  <div class="panelhead"><h2>Novo lote de PCFs</h2><span class="hint">A data operacional é a data das rotas, não a data do envio.</span></div>
+  <label class="upload" id="drop">
+   <input id="file" type="file" multiple accept=".pdf,.csv,.txt,.pcf" hidden>
+   <div class="upico">⇧</div><b>Arraste os arquivos aqui ou selecione no dispositivo</b><p>Selecione os PCFs correspondentes às rotas do próximo dia operacional.</p><span class="choose">Selecionar arquivos</span>
+   <div id="fileline" class="fileline"></div>
+  </label>
+  <div class="fields">
+   <div class="field"><label for="opdate">DATA OPERACIONAL (D+1)</label><input id="opdate" type="date"></div>
+   <div class="field grow"><label for="batchname">IDENTIFICAÇÃO DO LOTE (OPCIONAL)</label><input id="batchname" placeholder="Ex.: Lote noturno"></div>
+   <button class="btn" id="review" disabled>Conferir arquivos</button>
+  </div>
+ </section>
+ <section class="panel">
+  <div class="panelhead"><h2>Mapas do lote</h2><span class="hint">A:R · T:AK conforme regra da planilha</span></div>
+  <div class="tablewrap"><table><thead><tr><th>MAPA</th><th>ROTA</th><th>ARQUIVO PCF</th><th>EQUIPE / BLOCOS</th><th>VALIDAÇÃO</th></tr></thead><tbody><tr><td colspan="5" class="empty">Nenhum lote carregado nesta sessão.</td></tr></tbody></table></div>
+ </section>
+ <div class="note"><b>Ambiente visual em construção.</b> Esta tela ainda não envia arquivos ao Supabase nem executa o parser ou gera documentos. O processamento será habilitado após validar a leitura dos formatos e a reprodução dos blocos de impressão com os PCFs reais.</div>
+</main>
+</div>
+<script>
+const file=document.getElementById('file'),drop=document.getElementById('drop'),line=document.getElementById('fileline'),review=document.getElementById('review');
+function setFiles(list){const files=[...list];line.textContent=files.length?files.map(f=>f.name).join(' · '):'';line.classList.toggle('show',files.length>0);review.disabled=!files.length;}
+file.addEventListener('change',()=>setFiles(file.files));
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,x=>{x.preventDefault();drop.classList.add('drag')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,x=>{x.preventDefault();drop.classList.remove('drag')}));
+drop.addEventListener('drop',e=>setFiles(e.dataTransfer.files));
+review.addEventListener('click',()=>alert('A conferência operacional será ativada após a integração do parser. Nenhum arquivo foi enviado ou processado.'));
+const d=new Date();d.setDate(d.getDate()+1);document.getElementById('opdate').value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+</script>
+</body></html>

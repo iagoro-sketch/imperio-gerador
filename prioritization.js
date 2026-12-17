@@ -365,6 +365,12 @@
     return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
   }
 
+  function priorityOperationDateISO() {
+    const context = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
+    const value = String(context.operationDate || '');
+    return /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(value) ? value : localISODate(new Date());
+  }
+
 
   function setHistoryStatus(message, tone='warn') {
     window.__DWS_PRIORITY_HISTORY_STATUS__ = {message, tone};
@@ -455,6 +461,7 @@
     const el = document.getElementById('priorityMixStatus');
     if (el) {
       el.textContent = message;
+      el.title = message;
       el.className = 'priority-mix-status ' + tone;
     }
   }
@@ -530,23 +537,36 @@
         const brDate = value => /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(String(value || ''))
           ? String(value).slice(8,10) + '/' + String(value).slice(5,7) + '/' + String(value).slice(0,4)
           : '';
-        const messages = ['Sem linhas OCP para a operação de ' + brDate(today) + '.'];
+        const details = ['Sem linhas OCP para a operação de ' + brDate(today) + '.'];
+        const visible = ['OCP sem linhas para ' + brDate(today) + '.'];
         if (status.inventoryDate) {
-          messages.push('Inventário MAPAS: ' + brDate(status.inventoryDate) + ' · ' +
+          details.push('Inventário MAPAS: ' + brDate(status.inventoryDate) + ' · ' +
             (Number(status.inventoryMapCount) || 0) + ' mapas.');
+          visible.push('MAPAS: ' + (Number(status.inventoryMapCount) || 0) + '.');
         }
         if (status.reconciliationStatus) {
-          messages.push('Conciliação: ' + status.reconciliationStatus + ' · ' +
-            (Number(status.matchedMaps) || 0) + '/' + (Number(status.plannedMaps) || 0) + ' mapas.');
+          const matched = (Number(status.matchedMaps) || 0) + '/' + (Number(status.plannedMaps) || 0);
+          details.push('Conciliação: ' + status.reconciliationStatus + ' · ' + matched + ' mapas.');
+          visible.push('Conciliação: ' + matched + '.');
         }
         if (status.lastSkuImportFile) {
-          messages.push('Última importação de linhas OCP: ' + status.lastSkuImportFile +
-            (status.lastSkuImportCompletedAt ? ' (' + brDate(String(status.lastSkuImportCompletedAt).slice(0,10)) + ')' : '') + '.');
+          const lastDate = status.lastSkuImportCompletedAt ? brDate(String(status.lastSkuImportCompletedAt).slice(0,10)) : '';
+          details.push('Última importação de linhas OCP: ' + status.lastSkuImportFile +
+            (lastDate ? ' (' + lastDate + ')' : '') + ' · ' + (Number(status.lastSkuImportRows) || 0).toLocaleString('pt-BR') + ' linhas.');
+          visible.push('Últimas linhas: ' + (lastDate || 'data N/D') + '.');
         } else {
-          messages.push('Nenhuma importação concluída de linhas OCP foi localizada.');
+          details.push('Nenhuma importação concluída de linhas OCP foi localizada.');
+          visible.push('Sem carga de linhas concluída.');
         }
-        messages.push('Mix/SKUs ficam N/D; não será usado histórico.');
-        setMixStatus(messages.join(' '), 'warn');
+        if (status.agentLastError) {
+          details.push('Erro reportado pelo agente OCP: ' + status.agentLastError + '.');
+          visible.push('Agente de importação com falha.');
+        }
+        details.push('Mix/SKUs ficam N/D; não será usado histórico.');
+        const summary = visible.join(' ') + ' Passe o mouse para ver os detalhes da última importação e do agente.';
+        setMixStatus(summary, 'warn');
+        const mixStatusElement = document.getElementById('priorityMixStatus');
+        if (mixStatusElement) mixStatusElement.title = details.join(' ');
       } else {
         const matched = enriched.filter(x => x.mixSource === 'OCP por mapa').length;
         setMixStatus('Mix diário por mapa atualizado: ' + mixByMap.size + ' mapas OCP; ' + matched + ' rotas com correspondência na priorização de ' + today + '.', 'ok');
@@ -639,7 +659,7 @@
       ws['!autofilter'] = {ref:'A1:' + lastColumn + (rows.length + 1)};
       ws['!freeze'] = {xSplit:3,ySplit:1};
       ws['!cols'] = [8,14,34,34,26,12,16,18,14,16,14,10,18,12,14,20,18,18,18,64,64,64,64].map(wch => ({wch}));
-      const today = localISODate(new Date());
+      const today = priorityOperationDateISO();
       const dateBR = today.split('-').reverse().join('/');
       const dateFile = today.split('-').reverse().join('.');
       book.Props = {Title:'MATRIZ DE PRIORIZAÇÃO',Subject:'Matriz de priorização de carregamento',Author:'Painel Roteirizador'};
@@ -684,7 +704,7 @@
         return '<td>' + esc(row[key]) + '</td>';
       }).join('') + '</tr>').join('') +
       '</tbody></table>';
-    const today = localISODate(new Date());
+    const today = priorityOperationDateISO();
     const dateBR = today.split('-').reverse().join('/');
     printWindow.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>MATRIZ DE PRIORIZAÇÃO - ' + dateBR + '</title>' +
       '<style>body{font:10px Arial,sans-serif;color:#17212b;margin:18px}h1{font-size:18px;margin:0 0 4px}p{font-size:10px;color:#52606d;margin:0 0 14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd3da;padding:5px 6px;text-align:left;vertical-align:top}th{background:#e9eef3;font-weight:700}tr:nth-child(even){background:#f7f9fb}@page{size:landscape;margin:10mm}@media print{body{margin:0}}</style>' +
@@ -789,7 +809,10 @@
     const rows = window.__DWS_PRIORITY_ITEMS__ || [];
     const cards = root.querySelector('.prioritycards');
     const oldLayout = root.querySelector('.twocol');
-    if (oldLayout) oldLayout.style.display = 'none';
+    if (oldLayout) {
+      oldLayout.style.display = 'none';
+      oldLayout.querySelectorAll('#priorityHistoryStatus,#priorityMixStatus').forEach(el => el.removeAttribute('id'));
+    }
 
     let board = document.getElementById('priorityCompactBoard');
     if (!board) {

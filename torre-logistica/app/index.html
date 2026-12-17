@@ -49,6 +49,15 @@
 @media(max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col,.upload-grid{grid-template-columns:1fr}.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.login-screen{padding:12px}.login-card{grid-template-columns:1fr}.login-brand{padding:30px 26px}.login-brand img{width:230px;margin-bottom:22px}.login-brand h1{font-size:28px}.login-brand p{font-size:11px}.login-tag{margin-top:20px}.login-form{padding:30px 26px}.app{grid-template-columns:1fr}.sidebar{position:fixed;left:0;top:0;bottom:0;width:210px;transform:translateX(-102%);transition:.2s;box-shadow:8px 0 30px rgba(10,40,75,.1)}.sidebar.open{transform:translateX(0)}.mobile-menu{display:block}.topbar{padding:0 13px}.content{padding:17px 12px}.top-date{display:none}.page-head{align-items:flex-start;flex-direction:column}.cards{gap:7px}.metric{padding:10px;height:72px}.metric strong{font-size:16px}.admin-grid{grid-template-columns:1fr}.fields .field.grow{min-width:100%}}
 </style>
+<script>
+(function () {
+  var query = new URLSearchParams(window.location.search);
+  window.__ctHadCredentialsInUrl = query.has("password") || query.has("access_token") || query.has("refresh_token");
+  if (window.location.search) {
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+  }
+})();
+</script>
 </head>
 <body>
 <section id="loginScreen" class="login-screen">
@@ -101,17 +110,11 @@
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 // Never keep credentials or tokens in the URL. Query parameters are removed before any auth request.
-const incomingQuery = new URLSearchParams(window.location.search);
-const suppliedUsername = incomingQuery.get("username") || "";
-const hadPasswordInUrl = incomingQuery.has("password") || incomingQuery.has("access_token") || incomingQuery.has("refresh_token");
-if (window.location.search) {
-  window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
-}
+const hadPasswordInUrl = Boolean(window.__ctHadCredentialsInUrl);
 const SUPABASE_URL = "https://fixiaftyvsrwdaxszina.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QUcwKvnauSQMU6gdooWjsg_qVOv-kRu";
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const $ = id => document.getElementById(id);
-if (suppliedUsername) $("username").value = suppliedUsername;
 if (hadPasswordInUrl) {
   showLoginMessage("Por segurança, removemos os dados de acesso do endereço. Digite a senha somente no campo Senha.", "info");
 }

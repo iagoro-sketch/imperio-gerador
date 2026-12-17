@@ -462,7 +462,7 @@
   async function loadDailyMix(baseRows, source, recalcable) {
     const requestId = ++mixRequestSequence;
     const pcdContext = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
-    const today = /^20\\d{2}-\\d{2}-\\d{2}$/.test(String(pcdContext.operationDate || ''))
+    const today = /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(String(pcdContext.operationDate || ''))
       ? String(pcdContext.operationDate)
       : localISODate(new Date());
     setMixStatus('Consultando mix OCP da operação de ' + today + '…', 'loading');
@@ -527,7 +527,7 @@
       window.__DWS_PRIORITY_SOURCE__ = (source || 'Matriz / PCD') + ' + Mix OCP do dia';
       if (!mixByMap.size) {
         const status = payload.ocpStatus || {};
-        const brDate = value => /^20\\d{2}-\\d{2}-\\d{2}$/.test(String(value || ''))
+        const brDate = value => /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(String(value || ''))
           ? String(value).slice(8,10) + '/' + String(value).slice(5,7) + '/' + String(value).slice(0,4)
           : '';
         const messages = ['Sem linhas OCP para a operação de ' + brDate(today) + '.'];
@@ -779,7 +779,7 @@
 
   const originalPriorityRender = window.renderPriority;
   function formatDateBR(value) {
-    const match = String(value || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    const match = String(value || '').match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/);
     return match ? match[3] + '/' + match[2] + '/' + match[1] : '';
   }
 

@@ -287,13 +287,31 @@
 
   window.computePriorityFromPCD = function(rows, externalMatMap) {
     const base = originalCompute.call(this, rows, externalMatMap);
+    const sourceRows = rows || [];
     const enriched = base.map((x,index) => {
-      const r = (rows || []).find(y =>
-        (x.routeName || x.route) && canonicalRoute(y.routeName || y.route || field(y,['Nome Rota','Rota']).value) === canonicalRoute(x.routeName || x.route)
-      ) || (rows || []).find(y =>
-        plate(field(y,['Veículo','Placa','Placas']).value) === plate(x.plate) ||
-        clean(field(y,['NºOrdem','Número Ordem','Frota']).value).replace(/\D/g,'') === clean(x.vehicle)
-      ) || {};
+      const targetPlate = plate(x.plate || field(x,['Placa','Placas','Veículo']).value);
+      const targetFleet = clean(x.vehicle || field(x,['NºOrdem','Número Ordem','Frota']).value).replace(/\D/g,'');
+      const targetMaps = (Array.isArray(x.mapIds) ? x.mapIds : Array.isArray(x.maps) ? x.maps.map(item => item && (item.map || item.map_id)) : [])
+        .map(mapKey).filter(Boolean);
+      const routeName = canonicalRoute(x.routeName || x.route || '');
+      const routeKey = clean(x.routeKey);
+      const byRouteKey = routeKey ? sourceRows.find(y => clean(y.routeKey) === routeKey) : null;
+      const byMap = !byRouteKey && targetMaps.length ? sourceRows.find(y => {
+        const candidateMaps = (Array.isArray(y.mapIds) ? y.mapIds : Array.isArray(y.maps) ? y.maps.map(item => item && (item.map || item.map_id)) : [])
+          .map(mapKey).filter(Boolean);
+        return candidateMaps.some(id => targetMaps.includes(id));
+      }) : null;
+      // Placa/frota só resolve a linha-fonte do relatório diário; nunca é a
+      // chave de agrupamento, deduplicação ou prioridade da rota.
+      const byAssignedVehicle = !byRouteKey && !byMap ? sourceRows.find(y =>
+        targetPlate && plate(y.plate || field(y,['Veículo','Placa','Placas']).value) === targetPlate ||
+        targetFleet && clean(y.vehicle || field(y,['NºOrdem','Número Ordem','Frota']).value).replace(/\D/g,'') === targetFleet
+      ) : null;
+      const sameNameRows = routeName ? sourceRows.filter(y =>
+        canonicalRoute(y.routeName || y.route || field(y,['Nome Rota','Rota']).value) === routeName
+      ) : [];
+      const byUniqueName = !byRouteKey && !byMap && !byAssignedVehicle && sameNameRows.length === 1 ? sameNameRows[0] : null;
+      const r = byRouteKey || byMap || byAssignedVehicle || byUniqueName || {};
       const sourceDeliveries = field(r, ['Quant. Par','Quantidade de Paradas','Qtd. Paradas','Entregas','Número de Entregas']);
       const route = x.route || x.routeName || r.routeName || r.route || '';
       const maps = Array.isArray(r.maps) ? r.maps : [];

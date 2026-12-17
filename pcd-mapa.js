@@ -110,7 +110,7 @@
     return {date:'',source:'',reason:'O CSV não informa Data Roteiro e o nome do arquivo não contém uma data reconhecível.'};
   }
 
-  function resolveOperationDate(routes, fileName) {
+  function resolveOperationDate(routes, csvFileName, pdfFileName) {
     const raw = (routes || []).map(function (row) { return clean(row.date); }).filter(Boolean);
     if (raw.length) {
       const parsed = raw.map(parseOperationDate);
@@ -123,7 +123,11 @@
       }
       return {date:unique[0],source:'Data Roteiro',reason:''};
     }
-    return dateFromFileName(fileName);
+    const csvNameDate = dateFromFileName(csvFileName);
+    if (csvNameDate.date) return csvNameDate;
+    const pdfNameDate = dateFromFileName(pdfFileName);
+    if (pdfNameDate.date) return pdfNameDate;
+    return {date:'',source:'',reason:'O CSV não informa Data Roteiro e nenhum dos dois nomes de arquivo contém uma data reconhecível.'};
   }
 
   function manausTodayISO() {
@@ -732,7 +736,7 @@
     }
   }
 
-  function buildResult(routes, pdfData, sourceFileName) {
+  function buildResult(routes, pdfData, sourceCsvFileName, sourcePdfFileName) {
     const mapByPlate = new Map();
     pdfData.records.forEach(function (item) {
       const key = item.plate;
@@ -787,7 +791,7 @@
       return r.warnings.map(function (w) { return 'Rota ' + r.routeLabel + ' · ' + r.plate + ': ' + w + '.'; });
     }).concat(pdfData.conflicts,duplicatePlates);
     const pending = rows.filter(function (r) { return !r.vehicle || !r.maps.length; }).length;
-    const operationDate = resolveOperationDate(routes, sourceFileName);
+    const operationDate = resolveOperationDate(routes, sourceCsvFileName, sourcePdfFileName);
     return {
       rows:rows,
       mapRows:mapRows,
@@ -1264,7 +1268,7 @@
     try {
       const routes = parseRoutes(await csvFile.text());
       const pdfData = await parsePDFMaps(pdfFile);
-      result = buildResult(routes,pdfData,csvFile.name);
+      result = buildResult(routes,pdfData,csvFile.name,pdfFile.name);
       result.expectedOperationDate = addISODateDays(manausTodayISO(),1);
       result.isD1 = !!result.date && result.date === result.expectedOperationDate;
       if (!result.date) {

@@ -48,6 +48,41 @@
 .mobile-menu{display:none;border:0;background:white;color:#315d8a;font-size:18px}
 @media(max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col,.upload-grid{grid-template-columns:1fr}.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.login-screen{padding:12px}.login-card{grid-template-columns:1fr}.login-brand{padding:30px 26px}.login-brand img{width:230px;margin-bottom:22px}.login-brand h1{font-size:28px}.login-brand p{font-size:11px}.login-tag{margin-top:20px}.login-form{padding:30px 26px}.app{grid-template-columns:1fr}.sidebar{position:fixed;left:0;top:0;bottom:0;width:210px;transform:translateX(-102%);transition:.2s;box-shadow:8px 0 30px rgba(10,40,75,.1)}.sidebar.open{transform:translateX(0)}.mobile-menu{display:block}.topbar{padding:0 13px}.content{padding:17px 12px}.top-date{display:none}.page-head{align-items:flex-start;flex-direction:column}.cards{gap:7px}.metric{padding:10px;height:72px}.metric strong{font-size:16px}.admin-grid{grid-template-columns:1fr}.fields .field.grow{min-width:100%}}
+
+.profile-menu-wrap{position:relative}
+.profile-menu-trigger{border:1px solid transparent;background:#fff;padding:5px 8px 5px 10px;border-radius:8px;gap:9px;color:#415a75;font-weight:650;font-size:11px}
+.profile-menu-trigger:hover,.profile-menu-trigger[aria-expanded="true"]{border-color:#dce7f3;background:#f8fbff}
+.profile-chevron{color:#8294a8;font-size:13px;margin-left:1px}
+.profile-menu{position:absolute;right:0;top:calc(100% + 9px);min-width:205px;background:#fff;border:1px solid #e5edf5;border-radius:9px;box-shadow:0 12px 32px rgba(26,57,91,.15);padding:7px;z-index:30}
+.profile-menu-title{padding:9px 10px 10px}.profile-menu-title strong{display:block;color:#263f5d;font-size:11px}.profile-menu-title small{display:block;color:#91a0b0;font-size:9px;margin-top:3px}
+.profile-menu-divider{height:1px;background:#edf1f6;margin:2px 0 5px}
+.profile-menu-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:6px;background:#fff;color:#60758d;text-decoration:none;text-align:left;font-size:10px;font-weight:600}
+.profile-menu-item:hover{background:#f1f6fc;color:#1b65bd}
+.profile-menu-item span{width:15px;text-align:center;color:#4a7db5}
+.agent-overview{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px;margin-bottom:12px}
+.agent-overview-main{display:flex;align-items:center;gap:15px;min-width:0}
+.agent-symbol{width:52px;height:52px;flex:none;display:grid;place-items:center;border-radius:11px;background:#eaf3ff;color:#1d6ec8;font-size:25px}
+.agent-kicker{color:#7d93ad;font-size:8px;font-weight:800;letter-spacing:1.2px}
+.agent-overview h2{margin:5px 0 4px;color:#17385f;font-size:16px;letter-spacing:-.3px}
+.agent-overview p{margin:0;color:#8293a6;font-size:10px;line-height:1.55;max-width:670px}
+.agent-state{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex:none}
+.agent-state small{font-size:9px;color:#99a6b5;text-align:right}
+.agent-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.agent-step{min-height:76px;display:flex;gap:10px;align-items:flex-start;padding:11px;background:#f8fafd;border:1px solid #edf2f7;border-radius:7px}
+.agent-step-number{width:25px;height:25px;flex:none;display:grid;place-items:center;border-radius:6px;background:#e7f1fd;color:#2772c7;font-size:9px;font-weight:800}
+.agent-step b{display:block;color:#405c7b;font-size:10px;margin:1px 0 4px}
+.agent-step small{display:block;color:#91a0b0;font-size:9px;line-height:1.45}
+.agent-workspace-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr);gap:12px}
+.agent-output-list{display:grid;gap:0}
+.agent-output-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eff3f7;color:#788ba0;font-size:10px}
+.agent-output-row:last-child{border-bottom:0}
+.agent-output-row strong{color:#486783;font-size:10px;font-weight:650}
+.agent-disabled-action{width:100%;height:35px;margin-top:13px;border:1px solid #dce6f0;border-radius:6px;background:#f4f7fb;color:#9aa8b7;font-size:10px;font-weight:650;cursor:not-allowed}
+.agent-bridge-note{margin-top:11px;padding:10px 12px;border:1px solid #e3edf7;border-radius:7px;background:#f5f9fd;color:#71869d;font-size:9px;line-height:1.6}
+.manual-upload-intro{color:#8999aa;font-size:10px;line-height:1.55;margin:-3px 0 12px}
+.recent-batches{margin-top:12px}
+@media(max-width:900px){.agent-overview{align-items:flex-start;flex-direction:column}.agent-state{align-items:flex-start}.agent-state small{text-align:left}.agent-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.agent-workspace-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.agent-steps{grid-template-columns:1fr}.profile-menu{right:-4px}}
 </style>
 <script>
 (function () {
@@ -86,22 +121,25 @@
   <div class="brand"><img src="/favicon.svg" alt=""><div><strong>CONTROL TOWER</strong><small>LOGÍSTICA INTELIGENTE</small></div></div>
   <div class="nav-label">PLATAFORMA</div>
   <nav class="nav">
-   <a href="#/dashboard" data-route="dashboard"><span class="ico">▦</span>Dashboard</a>
    <a href="#/desmembramento" data-route="desmembramento"><span class="ico">▤</span>Desmembramento de Vales</a>
   </nav>
-  <div id="adminNav" class="hidden">
-   <div class="nav-label" style="margin-top:22px">ADMINISTRAÇÃO</div>
-   <nav class="nav"><a href="#/admin" data-route="admin"><span class="ico">⚙</span>Administração</a></nav>
-  </div>
-  <div class="side-bottom">
-   <div class="profile-mini"><div class="avatar" id="sideAvatar">G</div><div><strong id="sideName">Gabriely</strong><small id="sideRole">Administradora</small></div></div>
-   <button class="logout" id="logoutBtn">↪&nbsp; Sair</button>
-  </div>
  </aside>
  <section class="workspace">
   <header class="topbar">
-   <div style="display:flex;align-items:center;gap:10px"><button id="mobileMenu" class="mobile-menu" aria-label="Abrir menu">☰</button><div class="crumb"><b id="crumbTitle">Dashboard</b></div></div>
-   <div class="top-actions"><span id="opDateTop" class="top-date">DATA OPERACIONAL · D+1</span><div class="user-chip"><span class="dot"></span><span id="topName">Gabriely</span><div class="avatar" id="topAvatar">G</div></div></div>
+   <div style="display:flex;align-items:center;gap:10px"><button id="mobileMenu" class="mobile-menu" aria-label="Abrir menu">☰</button><div class="crumb"><b id="crumbTitle">Desmembramento de Vales</b></div></div>
+   <div class="top-actions">
+    <div class="profile-menu-wrap">
+     <button id="profileMenuButton" class="user-chip profile-menu-trigger" type="button" aria-expanded="false">
+      <span class="dot"></span><span id="topName">Gabriely</span><div class="avatar" id="topAvatar">G</div><span class="profile-chevron">⌄</span>
+     </button>
+     <div id="profileMenu" class="profile-menu hidden">
+      <div class="profile-menu-title"><strong id="profileMenuName">Gabriely</strong><small id="profileMenuRole">Administradora</small></div>
+      <div class="profile-menu-divider"></div>
+      <a href="#/admin" id="adminProfileLink" class="profile-menu-item hidden"><span>⚙</span> Administração</a>
+      <button id="logoutBtn" class="profile-menu-item" type="button"><span>↪</span> Sair</button>
+     </div>
+    </div>
+   </div>
   </header>
   <main id="mainContent" class="content"></main>
  </section>
@@ -256,12 +294,12 @@ async function loadProfile(){
  const result=await supabase.from("profiles").select("id,email,full_name,role").eq("id",session.user.id).single();
  if(result.error) throw new Error("Conta autenticada, mas o perfil de acesso ainda não foi configurado. Solicite ao administrador a ativação do seu perfil.");
  profile=result.data;
- $("sideName").textContent=profile.full_name||profile.email||"Usuário";
- $("topName").textContent=profile.full_name||"Usuário";
- $("sideRole").textContent=profile.role==="admin"?"Administradora":profile.role==="viewer"?"Consulta":"Operação";
- $("sideAvatar").textContent=(profile.full_name||"U").slice(0,1).toUpperCase();
- $("topAvatar").textContent=(profile.full_name||"U").slice(0,1).toUpperCase();
- $("adminNav").classList.toggle("hidden",profile.role!=="admin");
+ const displayName=profile.full_name||profile.email||"Usuário";
+ $("topName").textContent=displayName;
+ $("profileMenuName").textContent=displayName;
+ $("profileMenuRole").textContent=profile.role==="admin"?"Administradora":profile.role==="viewer"?"Consulta":"Operação";
+ $("topAvatar").textContent=displayName.slice(0,1).toUpperCase();
+ $("adminProfileLink").classList.toggle("hidden",profile.role!=="admin");
  const module=await supabase.from("modules").select("id,name,enabled").eq("code","vale-splitting").single();
  if(module.error) throw new Error("O módulo Desmembramento de Vales não está configurado.");
  moduleInfo=module.data;
@@ -292,9 +330,10 @@ $("loginForm").addEventListener("submit",async e=>{
  finally{button.disabled=false;button.textContent="Entrar";}
 });
 window.__ctModuleReady = true;
-$("logoutBtn").addEventListener("click",async()=>{await supabase.auth.signOut();session=null;profile=null;showLogin();});
+$("profileMenuButton").addEventListener("click",()=>{const menu=$("profileMenu");const open=menu.classList.toggle("hidden")===false;$("profileMenuButton").setAttribute("aria-expanded",String(open));});
+document.addEventListener("click",event=>{if(!event.target.closest(".profile-menu-wrap")){$("profileMenu").classList.add("hidden");$("profileMenuButton").setAttribute("aria-expanded","false");}});
+$("logoutBtn").addEventListener("click",async()=>{await supabase.auth.signOut();session=null;profile=null;$("profileMenu").classList.add("hidden");showLogin();});
 $("mobileMenu").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-$("opDateTop").textContent="DATA OPERACIONAL · "+dateBR(tomorrowISO())+" (D+1)";
 function setActive(route){document.querySelectorAll(".nav a").forEach(a=>a.classList.toggle("active",a.dataset.route===route));$("sidebar").classList.remove("open");}
 function pageHeader(title,subtitle,action){return '<div class="page-head"><div><h1>'+title+'</h1><p>'+subtitle+'</p></div>'+(action||"")+'</div>';}
 async function getCounts(){
@@ -303,36 +342,26 @@ async function getCounts(){
  return counts;
 }
 function statusPill(status){const map={uploaded:["RECEBIDO","warn"],processing:["EM PROCESSAMENTO","warn"],review:["EM CONFERÊNCIA","warn"],ready:["PRONTO","ok"],printed:["IMPRESSO","ok"],failed:["ERRO","bad"]};const item=map[status]||[status||"—",""];return '<span class="status '+item[1]+'">'+item[0]+'</span>';}
-async function renderDashboard(){
- $("crumbTitle").textContent="Dashboard";
- const counts=await getCounts();
- const batches=await supabase.from("operational_batches").select("id,source_filename,source_format,operational_date,status,created_at,metadata").order("created_at",{ascending:false}).limit(8);
- if(batches.error)throw batches.error;cachedBatches=batches.data||[];
- $("mainContent").innerHTML=pageHeader("Visão geral da operação","Acompanhe o recebimento dos arquivos e a situação do módulo Desmembramento de Vales.",'<span class="pill"><span class="dot"></span> SISTEMA CONECTADO</span>')+
- '<div class="cards">'+
- '<div class="metric"><div class="metric-ico">▤</div><div><small>Lotes / arquivos recebidos</small><strong>'+counts.operational_batches+'</strong></div></div>'+
- '<div class="metric"><div class="metric-ico">⌖</div><div><small>Mapas registrados</small><strong>'+counts.route_maps+'</strong></div></div>'+
- '<div class="metric"><div class="metric-ico">▧</div><div><small>Documentos gerados</small><strong>'+counts.generated_documents+'</strong></div></div>'+
- '<div class="metric"><div class="metric-ico">◷</div><div><small>Data operacional prevista</small><strong style="font-size:14px">'+dateBR(tomorrowISO())+'</strong></div></div></div>'+
- '<div class="two-col"><section class="panel blue-top"><div class="panel-head"><h2>Fluxo do Desmembramento de Vales</h2><span class="hint">SEQUÊNCIA DO PROCESSO</span></div>'+
- '<div class="stage-list"><div class="stage active"><div class="stage-circle">01</div><strong>Recebimento</strong><small>Arquivos PCF</small></div><div class="stage"><div class="stage-circle">02</div><strong>Leitura</strong><small>Conteúdo do PCF</small></div><div class="stage"><div class="stage-circle">03</div><strong>Validação</strong><small>Mapas e equipes</small></div><div class="stage"><div class="stage-circle">04</div><strong>Documento</strong><small>Conferência e impressão</small></div></div>'+
- '<div class="alert-note">O recebimento e o registro do lote ficam disponíveis. A leitura automática dos PCFs e a geração do documento final permanecem <b>em homologação</b> até a validação do parser e da reprodução do layout da planilha original.</div></section>'+
- '<section class="panel"><div class="panel-head"><h2>Acesso rápido</h2><span class="hint">MÓDULO ATIVO</span></div><div class="summary-list"><div class="summary-row"><span>Módulo</span><b>Desmembramento de Vales</b></div><div class="summary-row"><span>Data operacional</span><b>D+1 · '+dateBR(tomorrowISO())+'</b></div><div class="summary-row"><span>Perfil conectado</span><b>'+escapeHtml(profile.full_name||"Usuário")+'</b></div><div class="summary-row"><span>Permissão</span><b>'+escapeHtml(profile.role==="admin"?"Administrador":profile.role==="viewer"?"Consulta":"Operação")+'</b></div></div><button class="btn" style="width:100%;margin-top:12px" onclick="location.hash=&quot;#/desmembramento&quot;">Abrir módulo</button></section></div>'+
- '<section class="panel"><div class="panel-head"><h2>Arquivos recebidos recentemente</h2><button class="btn-light" onclick="location.hash=&quot;#/desmembramento&quot;">Ver módulo&nbsp; ›</button></div><div class="table-wrap"><table><thead><tr><th>ARQUIVO</th><th>DATA OPERACIONAL</th><th>RECEBIDO EM</th><th>TIPO</th><th>STATUS</th><th>CLASSIFICAÇÃO</th></tr></thead><tbody>'+
- (cachedBatches.length?cachedBatches.map(b=>'<tr><td>'+escapeHtml(b.source_filename)+'</td><td>'+dateBR(b.operational_date)+'</td><td>'+dateTimeBR(b.created_at)+'</td><td>'+escapeHtml((b.source_format||"").toUpperCase())+'</td><td>'+statusPill(b.status)+'</td><td>'+(b.metadata&&b.metadata.is_test?'<span class="status">TESTE</span>':'<span class="status ok">OPERACIONAL</span>')+'</td></tr>').join(""):'<tr><td colspan="6" class="empty">Nenhum arquivo recebido até o momento.</td></tr>')+
- '</tbody></table></div></section>';
-}
 async function renderModule(){
  $("crumbTitle").textContent="Desmembramento de Vales";
- const batches=await supabase.from("operational_batches").select("id,source_filename,source_format,operational_date,status,created_at,metadata").order("created_at",{ascending:false}).limit(50);
- if(batches.error)throw batches.error;cachedBatches=batches.data||[];
- $("mainContent").innerHTML=pageHeader("Desmembramento de Vales","Recebimento dos PCFs, organização por data operacional e acompanhamento do lote.",'<span class="pill">PROCESSAMENTO D+1</span>')+
- '<div class="upload-grid"><section class="panel blue-top"><div class="panel-head"><h2>Receber arquivos de PCF</h2><span class="hint">ARQUIVOS DO DIA OPERACIONAL</span></div>'+
- '<label class="dropzone" id="dropzone"><input id="filesInput" type="file" multiple accept=".pcf,.pdf,.csv,.txt" hidden><div class="upload-icon">⇧</div><strong>Arraste os arquivos aqui ou selecione no computador</strong><p>Arquivos PCF, PDF, CSV e TXT. Limite de 50 MB por arquivo.</p><span class="btn-light">Selecionar arquivos</span></label><div id="selectedFiles" class="file-list"></div>'+
- '<div class="fields"><div class="field"><label for="operationalDate">DATA OPERACIONAL (D+1)</label><input type="date" id="operationalDate" value="'+tomorrowISO()+'"></div><div class="field grow"><label for="lotName">IDENTIFICAÇÃO DO LOTE</label><input type="text" id="lotName" placeholder="Ex.: Alimentação noturna"></div></div><label class="checkline"><input type="checkbox" id="isTest"> Lote de teste / arquivo histórico (não operacional)</label><div style="display:flex;justify-content:flex-end;margin-top:14px"><button id="uploadBtn" class="btn" disabled>Enviar arquivos</button></div></section>'+
- '<aside class="panel"><div class="panel-head"><h2>Detalhes do recebimento</h2></div><div class="summary-list"><div class="summary-row"><span>Data de envio</span><b>Automática</b></div><div class="summary-row"><span>Data operacional</span><b>D+1 / selecionável</b></div><div class="summary-row"><span>Armazenamento</span><b>Supabase · privado</b></div><div class="summary-row"><span>Controle de teste</span><b>Separado do operacional</b></div></div><div class="info-box" style="margin-top:14px"><strong>Importante</strong><br>O recebimento registra os arquivos e a data operacional. O conteúdo ainda não é interpretado automaticamente nesta versão; a leitura dos mapas e a geração dos documentos serão ativadas após homologação dos formatos e do layout de impressão.</div></aside></div>'+
- '<section class="panel"><div class="panel-head"><h2>Arquivos e lotes registrados</h2><span class="hint">'+cachedBatches.length+' REGISTROS RECENTES</span></div><div class="table-wrap"><table><thead><tr><th>ARQUIVO</th><th>DATA OPERACIONAL</th><th>RECEBIMENTO</th><th>FORMATO</th><th>STATUS</th><th>LOTE</th><th>CLASSIFICAÇÃO</th></tr></thead><tbody>'+
- (cachedBatches.length?cachedBatches.map(b=>'<tr><td>'+escapeHtml(b.source_filename)+'</td><td>'+dateBR(b.operational_date)+'</td><td>'+dateTimeBR(b.created_at)+'</td><td>'+escapeHtml((b.source_format||"").toUpperCase())+'</td><td>'+statusPill(b.status)+'</td><td>'+escapeHtml(b.metadata?.lot_name||"—")+'</td><td>'+(b.metadata?.is_test?'<span class="status">TESTE</span>':'<span class="status ok">OPERACIONAL</span>')+'</td></tr>').join(""):'<tr><td colspan="7" class="empty">Nenhum arquivo registrado. Envie o primeiro lote para começar.</td></tr>')+
+ const batches=await supabase.from("operational_batches").select("id,source_filename,source_format,status,created_at,metadata").order("created_at",{ascending:false}).limit(50);
+ if(batches.error)throw batches.error;
+ cachedBatches=batches.data||[];
+ $("mainContent").innerHTML=pageHeader("Desmembramento de Vales","Rotina de consulta, organização dos mapas e preparação dos documentos para impressão.",'<span class="pill">MÓDULO OPERACIONAL</span>')+
+ '<section class="panel blue-top agent-overview"><div class="agent-overview-main"><div class="agent-symbol">⌘</div><div><div class="agent-kicker">AUTOMAÇÃO OPERACIONAL</div><h2>Agente de rotinas Promax</h2><p>A proposta é conectar o agente ao Promax para consultar as rotinas autorizadas, trazer os arquivos para a Control Tower, organizar os mapas e encaminhar os documentos para impressão.</p></div></div><div class="agent-state"><span class="status warn">INTEGRAÇÃO PENDENTE</span><small>Agente ainda não conectado a este módulo</small></div></section>'+
+ '<section class="panel"><div class="panel-head"><h2>Fluxo automatizado</h2><span class="hint">ETAPAS PREVISTAS</span></div><div class="agent-steps">'+
+ '<div class="agent-step"><span class="agent-step-number">01</span><div><b>Acessar o Promax</b><small>Usar uma sessão autorizada e abrir a rotina correta.</small></div></div>'+
+ '<div class="agent-step"><span class="agent-step-number">02</span><div><b>Coletar os arquivos</b><small>Buscar os PCFs das rotinas selecionadas.</small></div></div>'+
+ '<div class="agent-step"><span class="agent-step-number">03</span><div><b>Alimentar a Control Tower</b><small>Interpretar mapas e aplicar as regras do desmembramento.</small></div></div>'+
+ '<div class="agent-step"><span class="agent-step-number">04</span><div><b>Gerar e imprimir</b><small>Produzir os documentos e enviar para a impressora autorizada.</small></div></div></div>'+
+ '<div class="agent-bridge-note"><strong>Estado da integração:</strong> localizei os serviços do Painel Armazém na Cloudflare, mas o código acessível do <em>workstation-armazem</em> é uma aplicação web com APIs próprias; não encontrei nele um executor de navegador/Promax. Por isso, a automação e a impressão ainda não estão habilitadas nesta tela.</div></section>'+
+ '<div class="agent-workspace-grid"><section class="panel blue-top"><div class="panel-head"><h2>Recebimento manual de arquivos</h2><span class="hint">ALTERNATIVA TEMPORÁRIA</span></div>'+
+ '<p class="manual-upload-intro">Enquanto a conexão com o agente é preparada, você pode enviar os arquivos PCF para testar o recebimento e o registro dos lotes.</p>'+
+ '<label class="dropzone" id="dropzone"><input id="filesInput" type="file" multiple accept=".pcf,.pdf,.csv,.txt" hidden><div class="upload-icon">⇧</div><strong>Arraste os arquivos aqui ou selecione no computador</strong><p>PCF, PDF, CSV ou TXT · até 50 MB por arquivo</p><span class="btn-light">Selecionar arquivos</span></label><div id="selectedFiles" class="file-list"></div>'+
+ '<div class="fields"><div class="field grow"><label for="lotName">IDENTIFICAÇÃO DO LOTE (OPCIONAL)</label><input type="text" id="lotName" placeholder="Ex.: Rotina matinal"></div></div><label class="checkline"><input type="checkbox" id="isTest"> Marcar como teste ou arquivo histórico</label><div style="display:flex;justify-content:flex-end;margin-top:14px"><button id="uploadBtn" class="btn" disabled>Enviar arquivos</button></div></section>'+
+ '<aside class="panel"><div class="panel-head"><h2>Saída e impressão</h2><span class="hint">AGUARDANDO AGENTE</span></div><div class="agent-output-list"><div class="agent-output-row"><span>Rotinas consultadas</span><strong>—</strong></div><div class="agent-output-row"><span>Mapas identificados</span><strong>—</strong></div><div class="agent-output-row"><span>Documentos preparados</span><strong>—</strong></div><div class="agent-output-row"><span>Impressão</span><span class="status">NÃO CONECTADA</span></div></div><button class="agent-disabled-action" type="button" disabled>Impressão automática indisponível</button><div class="info-box" style="margin-top:12px">A impressão será habilitada somente depois de confirmar a estação que executará o agente, a impressora de destino e a validação do documento produzido.</div></aside></div>'+
+ '<section class="panel recent-batches"><div class="panel-head"><h2>Arquivos recebidos recentemente</h2><span class="hint">'+cachedBatches.length+' REGISTROS</span></div><div class="table-wrap"><table><thead><tr><th>ARQUIVO</th><th>RECEBIDO EM</th><th>FORMATO</th><th>STATUS</th><th>LOTE</th><th>TIPO</th></tr></thead><tbody>'+
+ (cachedBatches.length?cachedBatches.map(b=>'<tr><td>'+escapeHtml(b.source_filename)+'</td><td>'+dateTimeBR(b.created_at)+'</td><td>'+escapeHtml((b.source_format||"").toUpperCase())+'</td><td>'+statusPill(b.status)+'</td><td>'+escapeHtml(b.metadata?.lot_name||"—")+'</td><td>'+(b.metadata?.is_test?'<span class="status">TESTE</span>':'<span class="status ok">OPERACIONAL</span>')+'</td></tr>').join(""):'<tr><td colspan="6" class="empty">Nenhum arquivo recebido até o momento.</td></tr>')+
  '</tbody></table></div></section>';
  const input=$("filesInput"),zone=$("dropzone"),list=$("selectedFiles"),button=$("uploadBtn");
  let selected=[];
@@ -342,20 +371,21 @@ async function renderModule(){
  ["dragleave","drop"].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.remove("drag")}));
  zone.addEventListener("drop",e=>setSelected(e.dataTransfer.files));
  button.addEventListener("click",async()=>{
-  const opdate=$("operationalDate").value;if(!opdate){notify("Informe a data operacional.");return;}
+  if(!selected.length){notify("Selecione ao menos um arquivo.");return;}
   if(selected.some(f=>f.size>50*1024*1024)){notify("Há arquivo acima do limite de 50 MB.");return;}
   button.disabled=true;button.textContent="Enviando…";
   const groupId=crypto.randomUUID(),lotName=$("lotName").value.trim(),isTest=$("isTest").checked;
+  const now=new Date(),receiptDate=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
   let success=0;
   try{
    for(const file of selected){
     const ext=(file.name.split(".").pop()||"").toLowerCase();const format=["pcf","pdf","csv","txt"].includes(ext)?ext:"other";
     const safeName=file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_");
-    const path="pcf/"+opdate+"/"+groupId+"/"+safeName;
+    const path="pcf/"+groupId+"/"+safeName;
     const upload=await supabase.storage.from("torre-logistica").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
     if(upload.error)throw new Error("Falha ao armazenar "+file.name+": "+upload.error.message);
     const record=await supabase.from("operational_batches").insert({
-     module_id:moduleInfo.id,operational_date:opdate,source_filename:file.name,source_format:format,status:"uploaded",uploaded_by:session.user.id,
+     module_id:moduleInfo.id,operational_date:receiptDate,source_filename:file.name,source_format:format,status:"uploaded",uploaded_by:session.user.id,
      metadata:{group_id:groupId,lot_name:lotName||"Lote sem identificação",is_test:isTest,storage_path:path,received_via:"control-tower-web"}
     }).select("id").single();
     if(record.error){await supabase.storage.from("torre-logistica").remove([path]);throw new Error("Falha ao registrar "+file.name+": "+record.error.message);}
@@ -365,6 +395,7 @@ async function renderModule(){
   }catch(error){notify(error.message||"Erro durante o envio.");button.disabled=false;button.textContent="Enviar arquivos";}
  });
 }
+
 async function renderAdmin(){
  if(profile.role!=="admin"){ $("mainContent").innerHTML=pageHeader("Acesso restrito","Esta área é exclusiva do perfil administrador.")+'<section class="panel"><div class="empty">Você não tem permissão para acessar esta página.</div></section>';return;}
  $("crumbTitle").textContent="Administração";
@@ -382,9 +413,13 @@ async function renderAdmin(){
  '<div class="alert-note">Esta área depende do perfil <b>admin</b> validado no banco de dados; ocultar o menu não é o único controle. As políticas RLS do Supabase também restringem dados administrativos.</div>';
 }
 async function renderRoute(){
- const route=(location.hash.replace(/^#\/?/,"")||"dashboard").split("/")[0];setActive(route);
+ const route=(location.hash.replace(/^#\/?/,"")||"desmembramento").split("/")[0];
+ const activeRoute=route==="admin"?"admin":"desmembramento";
+ setActive(activeRoute);
+ $("profileMenu").classList.add("hidden");
+ $("profileMenuButton").setAttribute("aria-expanded","false");
  try{
-  if(route==="admin")await renderAdmin();else if(route==="desmembramento")await renderModule();else await renderDashboard();
+  if(route==="admin")await renderAdmin();else await renderModule();
  }catch(error){$("mainContent").innerHTML=pageHeader("Não foi possível carregar","Ocorreu um erro ao consultar o ambiente operacional.")+'<section class="panel"><div class="message error">'+escapeHtml(error.message||"Falha inesperada.")+'</div><button class="btn-light" onclick="location.reload()">Tentar novamente</button></section>';}
 }
 window.addEventListener("hashchange",renderRoute);

@@ -86,9 +86,56 @@
     const d = durationParts(v);
     return d.h / 24 + d.m / 1440 + d.s / 86400;
   }
-  function excelDateFromCSV(v) {
-    const m = clean(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-    return m ? m[3] + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0') : new Date().toISOString().slice(0,10);
+  function parseOperationDate(value) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 20000 && value < 80000) {
+      const date = new Date(Date.UTC(1899,11,30) + Math.round(value) * 86400000);
+      return date.toISOString().slice(0,10);
+    }
+    const source = clean(value);
+    if (!source) return '';
+    let m = source.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](20\d{2})(?:\D|$)/);
+    if (m) return m[3] + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0');
+    m = source.match(/^(20\d{2})-(\d{2})-(\d{2})(?:\D|$)/);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    return '';
+  }
+
+  function dateFromFileName(fileName) {
+    const source = clean(fileName);
+    let m = source.match(/(?:^|\D)(\d{1,2})[._\-](\d{1,2})[._\-](20\d{2})(?:\D|$)/);
+    if (m) return {date:m[3] + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0'),source:'nome do arquivo'};
+    m = source.match(/(?:^|\D)(20\d{2})-(\d{2})-(\d{2})(?:\D|$)/);
+    if (m) return {date:m[1] + '-' + m[2] + '-' + m[3],source:'nome do arquivo'};
+    return {date:'',source:'',reason:'O CSV não informa Data Roteiro e o nome do arquivo não contém uma data reconhecível.'};
+  }
+
+  function resolveOperationDate(routes, fileName) {
+    const raw = (routes || []).map(function (row) { return clean(row.date); }).filter(Boolean);
+    if (raw.length) {
+      const parsed = raw.map(parseOperationDate);
+      if (parsed.some(function (date) { return !date; })) {
+        return {date:'',source:'',reason:'Há valores de Data Roteiro que não puderam ser interpretados.'};
+      }
+      const unique = Array.from(new Set(parsed));
+      if (unique.length !== 1) {
+        return {date:'',source:'',reason:'O CSV contém mais de uma Data Roteiro. Separe os dias antes de gravar o histórico.'};
+      }
+      return {date:unique[0],source:'Data Roteiro',reason:''};
+    }
+    return dateFromFileName(fileName);
+  }
+
+  function manausTodayISO() {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone:'America/Manaus',year:'numeric',month:'2-digit',day:'2-digit'
+    }).formatToParts(new Date());
+    const get = function (name) { return parts.find(function (part) { return part.type === name; })?.value || ''; };
+    return get('year') + '-' + get('month') + '-' + get('day');
+  }
+  function addISODateDays(value, days) {
+    const date = new Date(value + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0,10);
   }
 
   function parseCSV(input) {
@@ -684,7 +731,7 @@
     }
   }
 
-  function buildResult(routes, pdfData) {
+  function buildResult(routes, pdfData, sourceFileName) {
     const mapByPlate = new Map();
     pdfData.records.forEach(function (item) {
       const key = item.plate;
@@ -739,6 +786,7 @@
       return r.warnings.map(function (w) { return 'Rota ' + r.routeLabel + ' · ' + r.plate + ': ' + w + '.'; });
     }).concat(pdfData.conflicts,duplicatePlates);
     const pending = rows.filter(function (r) { return !r.vehicle || !r.maps.length; }).length;
+    const operationDate = resolveOperationDate(routes, sourceFileName);
     return {
       rows:rows,
       mapRows:mapRows,
@@ -746,7 +794,9 @@
       pending:pending,
       extraMaps:extraMaps,
       pdfPages:pdfData.pages,
-      date:excelDateFromCSV(routes[0].date),
+      date:operationDate.date,
+      dateSource:operationDate.source,
+      dateError:operationDate.reason,
       routeCount:rows.length,
       mapCount:mapRows.length,
       plateCount:matrix.size
@@ -791,6 +841,11 @@
       '#pcd-mapa .pcdm-status.show{display:block}',
       '#pcd-mapa .pcdm-status.error{border-color:#78404a;background:#301c25;color:#ffc0c6}',
       '#pcd-mapa .pcdm-status.success{border-color:#276b59;background:#102a25;color:#a5e3c8}',
+      '#pcd-mapa .pcdm-history{display:block;border:1px solid #31516d;background:#10263a;border-radius:9px;padding:10px 13px;margin:0 0 12px;color:#b8cee0;font-size:11px;line-height:1.5}',
+      '#pcd-mapa .pcdm-history.production{border-color:#276b59;background:#102a25;color:#a5e3c8}',
+      '#pcd-mapa .pcdm-history.test{border-color:#74552f;background:#2b241b;color:#ffd09a}',
+      '#pcd-mapa .pcdm-history.saving{border-color:#31516d;background:#10263a;color:#b8cee0}',
+      '#pcd-mapa .pcdm-history.error{border-color:#78404a;background:#301c25;color:#ffc0c6}',
       '#pcd-mapa .pcdm-warning{border:1px solid #58482e;background:#2a241b;border-radius:9px;padding:9px 12px;margin:0 0 11px;color:#eecb9d;font-size:10px;line-height:1.5}',
       '#pcd-mapa .pcdm-warning strong{color:#f4d6ae}',
       '#pcd-mapa .pcdm-warning ul{margin:5px 0 0;padding-left:17px}',
@@ -884,6 +939,7 @@
           '<span class="pcdm-scale-state" id="pcdmScaleState">A escala oficial mensal ainda não foi carregada.</span>' +
         '</div>' +
         '<div class="pcdm-status" id="pcdmStatus"></div>' +
+        '<div class="pcdm-history" id="pcdmHistoryStatus">A data da operação será conferida com a regra D+1 de Manaus. Arquivos antigos poderão ser testados sem entrar no histórico oficial.</div>' +
         '<div class="pcdm-cards">' +
           '<div class="pcdm-card"><div class="pcdm-label">Rotas na sequência</div><div class="pcdm-value" id="pcdmRoutes">—</div></div>' +
           '<div class="pcdm-card"><div class="pcdm-label">Mapas vinculados</div><div class="pcdm-value" id="pcdmMaps">—</div></div>' +
@@ -908,6 +964,15 @@
     el.textContent = message || '';
     el.className = 'pcdm-status' + (message ? ' show' : '') + (type ? ' ' + type : '');
   }
+
+  function setHistoryClassification(message,tone) {
+    const el = document.getElementById('pcdmHistoryStatus');
+    if (!el) return;
+    el.textContent = message || '';
+    el.className = 'pcdm-history' + (tone ? ' ' + tone : '');
+  }
+  window.__DWS_PCD_SET_HISTORY_STATUS__ = setHistoryClassification;
+
   function setExportEnabled(enabled) {
     ['pcdmExportPcd','pcdmExportMap'].forEach(function (id) {
       const el = document.getElementById(id);
@@ -1137,6 +1202,24 @@
       console.warn('PCD/MAPA: motor de priorização ainda não está disponível.');
       return;
     }
+    window.__DWS_PCD_HISTORY_CONTEXT__ = {
+      operationDate:data.date || '',
+      dateSource:data.dateSource || '',
+      dateError:data.dateError || '',
+      expectedOperationDate:data.expectedOperationDate || '',
+      isD1:!!data.isD1,
+      sourceCsvFile:csvFile ? csvFile.name : '',
+      sourcePdfFile:pdfFile ? pdfFile.name : '',
+      routeCount:data.routeCount || 0,
+      mapCount:data.mapCount || 0,
+      pendingCount:data.pending || 0,
+      warnings:Array.isArray(data.warnings) ? data.warnings : [],
+      routes:(data.rows || []).map(function (r) {
+        return {routeNumber:r.routeNumber,routeLabel:r.routeLabel,routeName:r.routeName,routeSegments:r.routeSegments,routeKey:r.routeKey,vehicle:r.vehicle,plate:r.plate,driver:r.driver,duration:r.duration,arrival:r.arrival,km:r.km,volume:r.volume,deliveries:r.deliveries,mapIds:r.mapIds,matinal:r.matinal,matinalShift:r.matinalShift,warnings:r.warnings,maps:r.maps};
+      }),
+      mapRows:Array.isArray(data.mapRows) ? data.mapRows : [],
+      extraMaps:Array.isArray(data.extraMaps) ? data.extraMaps : []
+    };
     const rows = (data.rows || []).filter(function (r) {
       return clean(r.routeName) !== '' && clean(r.routeLabel) !== '';
     }).map(function (r) {
@@ -1175,15 +1258,26 @@
     const processButton = document.getElementById('pcdmProcess');
     processButton.disabled = true;
     processButton.textContent = 'Processando...';
+    setHistoryClassification('Lendo a data da operação e verificando se os relatórios correspondem ao próximo dia operacional…','saving');
     setStatus('Lendo o CSV e relacionando as placas aos mapas do PDF...', '');
     try {
       const routes = parseRoutes(await csvFile.text());
       const pdfData = await parsePDFMaps(pdfFile);
-      result = buildResult(routes,pdfData);
+      result = buildResult(routes,pdfData,csvFile.name);
+      result.expectedOperationDate = addISODateDays(manausTodayISO(),1);
+      result.isD1 = !!result.date && result.date === result.expectedOperationDate;
+      if (!result.date) {
+        setHistoryClassification('SEM DATA CONFIÁVEL — ' + (result.dateError || 'informe a Data Roteiro ou use um arquivo com data no nome') + ' O processamento poderá ser usado em teste, mas não será gravado no histórico oficial.','test');
+      } else if (!result.isD1) {
+        setHistoryClassification('MODO TESTE / HISTÓRICO — operação ' + result.date + '; o painel espera D+1 em ' + result.expectedOperationDate + '. Os cálculos serão executados, mas estes arquivos não serão gravados no histórico oficial.','test');
+      } else {
+        setHistoryClassification('D+1 CONFIRMADO — operação ' + result.date + '. Os resultados serão gravados no histórico oficial após a priorização terminar.','production');
+      }
       var scaleFound = false;
-      var scaleMonth = monthFromDate(result.date);
+      var scaleMonth = result.date ? monthFromDate(result.date) : '';
       try {
-        scaleFound = await loadMatinalScale(scaleMonth, true);
+        if (scaleMonth) scaleFound = await loadMatinalScale(scaleMonth, true);
+        else setText('pcdmScaleState','Matinal N/D: data da operação não identificada.');
       } catch (scaleError) {
         matinalAssignments = new Map();
         matinalAssignmentsByVehicle = new Map();
@@ -1195,7 +1289,7 @@
       setText('pcdmRoutes',result.routeCount.toLocaleString('pt-BR'));
       setText('pcdmMaps',result.mapCount.toLocaleString('pt-BR'));
       setText('pcdmPending',result.pending.toLocaleString('pt-BR'));
-      setText('pcdmFootInfo',result.pdfPages + ' páginas lidas · ' + result.plateCount + ' placas na matriz ativa · escala ' + scaleMonth);
+      setText('pcdmFootInfo',result.pdfPages + ' páginas lidas · ' + result.plateCount + ' placas na matriz ativa · data da rota ' + (result.date || 'não identificada') + ' · escala ' + (scaleMonth || 'N/D'));
       renderWarnings(result);
       activeTab = 'pcd';
       renderPreview();
@@ -1213,7 +1307,7 @@
       if (statusMessages.length) {
         setStatus(statusMessages.join(' '),'error');
       } else {
-        setStatus('Processamento concluído. As ' + result.routeCount + ' rotas foram ordenadas, vinculadas e receberam matinal da escala oficial.','success');
+        setStatus('Processamento concluído. As ' + result.routeCount + ' rotas foram ordenadas e vinculadas.','success');
       }
     } catch (e) {
       result = null;

@@ -87,8 +87,9 @@
     return d.h / 24 + d.m / 1440 + d.s / 86400;
   }
   function parseOperationDate(value) {
-    if (typeof value === 'number' && Number.isFinite(value) && value > 20000 && value < 80000) {
-      const date = new Date(Date.UTC(1899,11,30) + Math.round(value) * 86400000);
+    const numeric = typeof value === 'number' ? value : (/^\\d{5}(?:\\.0+)?$/.test(clean(value)) ? Number(value) : null);
+    if (numeric != null && Number.isFinite(numeric) && numeric > 20000 && numeric < 80000) {
+      const date = new Date(Date.UTC(1899,11,30) + Math.round(numeric) * 86400000);
       return date.toISOString().slice(0,10);
     }
     const source = clean(value);

@@ -44,8 +44,14 @@ Arquivos antigos usados em testes devem ser identificados como dados de teste/hi
 - GitHub: documentação deste projeto neste diretório.
 - Cloudflare: conta consultada sem projeto Pages e sem zona/domínio cadastrado. **Ainda não há aplicação publicada nem domínio ativado.**
 
+## Interface inicial
+- Primeira interface visual criada em `app/index.html`, isolada em `torre-logistica/app/` para não interferir no Painel Roteirizador existente na raiz do repositório.
+- Identidade visual proposta: branco, azul-marinho e azul médio; cartões baixos, horizontais e discretos.
+- Símbolo vetorial inicial em `app/logo.svg` e `app/favicon.svg`.
+- A interface atual é apenas uma prévia visual: o seletor local de arquivos não envia nem processa dados.
+
 ## O que ainda não está implementado
-- Aplicação web funcional do módulo.
+- Integração operacional da interface com Supabase/Auth/Storage.
 - Parser validado para todos os formatos de PCF.
 - Reprodução visual final dos documentos e validação página a página com a impressão da planilha.
 - Agente local Windows e integração real com impressora.

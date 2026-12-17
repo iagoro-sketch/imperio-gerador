@@ -186,13 +186,23 @@
       const sourceDeliveries = field(x, ['Quant. Par','Quantidade de Paradas','Qtd. Paradas','Entregas','Número de Entregas','Mapas','Nº Mapas']);
       const mapIds = (Array.isArray(x.mapIds) ? x.mapIds : Array.isArray(x.maps) ? x.maps.map(item => item && (item.map || item.map_id)) : [])
         .map(mapKey).filter(Boolean);
-      const deliveryCount = num(x.deliveryCount != null ? x.deliveryCount :
-        x.mapCount != null ? x.mapCount :
-        x.deliveries != null ? x.deliveries : (mapIds.length || sourceDeliveries.value));
+      // Entregas/paradas são sempre provenientes do PCD. Mapas não substituem paradas.
+      const deliveryCount = num(
+        x.deliveryCount != null ? x.deliveryCount :
+        x.deliveries != null ? x.deliveries :
+        sourceDeliveries.value != null && sourceDeliveries.value !== '' ? sourceDeliveries.value :
+        mapIds.length ? mapIds.length : x.mapCount
+      );
       const mix = x.mixPct != null ? {value:x.mixPct,name:'% Mix da rota'} : {value:null,name:'% Mix da rota'};
       // Matinal só entra quando houver um vínculo explícito da escala à rota.
       const matinal = Number(x.routeMatinal || 0);
-      const critical = criticalRecord({route,routeSegments});
+      const vehicleType = clean(x.vehicleType || field(x, ['Tipo Veículo','Tipo Veiculo','Tipo de veículo','Tipo']).value);
+      const isVan = /\\bvan\\b|furg[aã]o/i.test(vehicleType);
+      // Direta = veículo com exatamente uma entrega/parada. Vans não entram nesta exceção.
+      const isDirect = deliveryCount === 1 && !isVan;
+      const criticalMatch = criticalRecord({route,routeSegments});
+      // A regra de direta prevalece inclusive sobre uma rota crítica oficial.
+      const critical = isDirect ? null : criticalMatch;
       const metrics = {
         deliveries: scoreDeliveries(deliveryCount),
         mix: scoreMix(mix.value, mix.name),
@@ -210,22 +220,26 @@
       }
       const baseScore = weightUsed ? Math.round(weighted / weightUsed * 100) : 0;
       const factor = concentrationFactor(deliveryCount);
-      const score = Math.round(baseScore * factor);
-      const tier = critical ? 1 : 3;
+      const score = isDirect ? 0 : Math.round(baseScore * factor);
+      const tier = isDirect ? 9 : critical ? 1 : 3;
       const priority = (tier === 1 ? 1000 : 0) + score;
       const reasons = [];
-      if (critical) reasons.push('Rota crítica oficial: ' + critical.route);
-      if (deliveryCount === 1 && metrics.occupancy != null && metrics.occupancy >= 4) {
-        reasons.push('Volume concentrado em apenas 1 mapa/entrega; prioridade reduzida');
-      } else if (metrics.deliveries != null && metrics.deliveries >= 4) {
-        reasons.push('Múltiplos mapas/entregas na rota');
+      if (isDirect) {
+        reasons.push('DIRETA: apenas 1 entrega/parada; fora da prioridade de carregamento.');
+      } else {
+        if (critical) reasons.push('Rota crítica oficial: ' + critical.route);
+        if (deliveryCount === 1 && metrics.occupancy != null && metrics.occupancy >= 4) {
+          reasons.push('Veículo de 1 parada; volume concentrado, sem classificação de direta para van.');
+        } else if (metrics.deliveries != null && metrics.deliveries >= 4) {
+          reasons.push('Múltiplas entregas/paradas na rota');
+        }
+        if (metrics.distance != null && metrics.distance >= 4) reasons.push('Distância elevada');
+        if (metrics.eta != null && metrics.eta >= 4) reasons.push('Chegada prevista tardia');
+        if (metrics.occupancy != null && metrics.occupancy >= 4) reasons.push('Volume alto');
+        if (metrics.mix != null && metrics.mix >= 4) reasons.push('Mix de SKUs da rota elevado');
+        if (matinal === 1) reasons.push('1º matinal da rota');
+        else if (matinal === 2) reasons.push('2º matinal da rota');
       }
-      if (metrics.distance != null && metrics.distance >= 4) reasons.push('Distância elevada');
-      if (metrics.eta != null && metrics.eta >= 4) reasons.push('Chegada prevista tardia');
-      if (metrics.occupancy != null && metrics.occupancy >= 4) reasons.push('Volume alto');
-      if (metrics.mix != null && metrics.mix >= 4) reasons.push('Mix de SKUs da rota elevado');
-      if (matinal === 1) reasons.push('1º matinal da rota');
-      else if (matinal === 2) reasons.push('2º matinal da rota');
       const mixSkuCount = x.mixSkuCount != null && x.mixSkuCount !== '' && Number.isFinite(Number(x.mixSkuCount)) ? Number(x.mixSkuCount) : null;
       const mapCount = mapIds.length || (x.mapCount != null && x.mapCount !== '' && Number.isFinite(Number(x.mapCount)) ? Number(x.mapCount) : null);
       const ocpBoxes = x.ocpBoxes != null && x.ocpBoxes !== '' && Number.isFinite(Number(x.ocpBoxes)) ? Number(x.ocpBoxes) : null;
@@ -237,6 +251,9 @@
         routeKey,
         mapIds,
         vehicle:fleet || x.vehicle,
+        vehicleType,
+        isVan,
+        isDirect,
         plate:plateValue || x.plate,
         volume,km,arrival,deliveryCount,mapCount,ocpBoxes,
         mixPct:mix.value == null ? null : num(mix.value),
@@ -247,7 +264,7 @@
         criticalRoute:critical ? critical.route : '',
         criticalDriver:'',
         priorityTier:tier,
-        priorityClass:tier === 1 ? 'CRÍTICA' : 'NORMAL',
+        priorityClass:isDirect ? 'DIRETA' : tier === 1 ? 'CRÍTICA' : 'NORMAL',
         score,baseScore,concentrationFactor:factor,priority,
         coveragePct:Math.round(weightUsed),
         reason:reasons.length ? reasons.join(' · ') : 'Critérios disponíveis da rota',
@@ -312,18 +329,24 @@
       ) : [];
       const byUniqueName = !byRouteKey && !byMap && !byAssignedVehicle && sameNameRows.length === 1 ? sameNameRows[0] : null;
       const r = byRouteKey || byMap || byAssignedVehicle || byUniqueName || {};
-      const sourceDeliveries = field(r, ['Quant. Par','Quantidade de Paradas','Qtd. Paradas','Entregas','Número de Entregas']);
+      const sourceDeliveries = field(r, ['Quantidade Entregas','Quant. Par','Quantidade de Paradas','Qtd. Paradas','Entregas','Número de Entregas']);
       const route = x.route || x.routeName || r.routeName || r.route || '';
       const maps = Array.isArray(r.maps) ? r.maps : [];
       return {
         ...x,
         route,
         routeName:route,
+        vehicleType:x.vehicleType || r.vehicleType || field(r,['Tipo Veículo','Tipo Veiculo','Tipo']).value || '',
         routeSegments:Array.isArray(x.routeSegments) && x.routeSegments.length ? x.routeSegments : (r.routeSegments || splitRouteNames(route)),
         mapIds:Array.isArray(x.mapIds) && x.mapIds.length ? x.mapIds : (r.mapIds && r.mapIds.length ? r.mapIds : maps.map(item => item && (item.map || item.map_id)).filter(Boolean)),
         routeKey:x.routeKey || r.routeKey || '',
         deliveryCount:x.deliveryCount != null ? x.deliveryCount :
-          x.deliveries != null ? x.deliveries : (maps.length || sourceDeliveries.value)
+          r.deliveryCount != null ? r.deliveryCount :
+          r.deliveries != null ? r.deliveries :
+          x.deliveries != null ? x.deliveries :
+          sourceDeliveries.value != null && sourceDeliveries.value !== '' ? sourceDeliveries.value :
+          maps.length || null,
+        mapCount:x.mapCount != null ? x.mapCount : (r.mapCount != null ? r.mapCount : maps.length)
       };
     });
     return decorate(enriched);
@@ -438,8 +461,11 @@
 
   async function loadDailyMix(baseRows, source, recalcable) {
     const requestId = ++mixRequestSequence;
-    const today = localISODate(new Date());
-    setMixStatus('Consultando mix OCP da carga de ' + today + '…', 'loading');
+    const pcdContext = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
+    const today = /^20\\d{2}-\\d{2}-\\d{2}$/.test(String(pcdContext.operationDate || ''))
+      ? String(pcdContext.operationDate)
+      : localISODate(new Date());
+    setMixStatus('Consultando mix OCP da operação de ' + today + '…', 'loading');
     try {
       const response = await fetch('/api/priority-mix', {
         method: 'POST',
@@ -478,8 +504,11 @@
           mapIds:ids,
           mixSkuCount:matchedMaps ? productCodes.size : null,
           mixProductCodes:matchedMaps ? [...productCodes] : null,
-          mapCount:ids.length || null,
-          deliveryCount:ids.length ? ids.length : (row.deliveryCount || row.deliveries || null),
+          mapCount:ids.length || row.mapCount || null,
+          // A quantidade de paradas do PCD não pode ser sobrescrita pela contagem de mapas.
+          deliveryCount:row.deliveryCount != null ? row.deliveryCount :
+            row.deliveries != null ? row.deliveries :
+            (row.mapCount != null ? row.mapCount : (ids.length || null)),
           ocpBoxes:matchedMaps ? boxCount : null,
           mixSource:matchedMaps ? 'OCP por mapa' : null
         };
@@ -560,7 +589,9 @@
       'Mapas da rota': (x.mapIds || []).join(', '),
       'Frota (referência)': x.vehicle || '',
       'Placa (referência)': x.plate || '',
-      'Entregas / Mapas': x.deliveryCount == null ? '' : x.deliveryCount,
+      'Tipo de veículo': x.vehicleType || '',
+      'Entregas / Paradas (PCD)': x.deliveryCount == null ? '' : x.deliveryCount,
+      'Mapas vinculados': x.mapCount == null ? '' : x.mapCount,
       'SKUs distintos do dia': x.mixSkuCount == null ? '' : x.mixSkuCount,
       'Mix diário (%)': x.mixPct == null ? '' : x.mixPct,
       'Caixas OCP do dia': x.ocpBoxes == null ? '' : x.ocpBoxes,

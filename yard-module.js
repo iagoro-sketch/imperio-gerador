@@ -122,6 +122,32 @@
     };
   }
 
+
+  function allocateYard(data) {
+    const priority = data.trucks.slice(0, PRIORITY_CAPACITY);
+    const nonPriorityTrucks = data.trucks.slice(PRIORITY_CAPACITY);
+    const front = nonPriorityTrucks.slice(0, DOUBLE_BAYS);
+    const rearTrucks = nonPriorityTrucks.slice(DOUBLE_BAYS, DOUBLE_BAYS + DOUBLE_CAPACITY_BAYS);
+    const rearDirects = data.directs.slice(0, Math.max(0, DOUBLE_CAPACITY_BAYS - rearTrucks.length));
+    const rear = Array.from({length:DOUBLE_CAPACITY_BAYS}, (_, index) => {
+      if (index < rearTrucks.length) return {item:rearTrucks[index], kind:'main', source:'truck'};
+      const direct = rearDirects[index - rearTrucks.length];
+      return direct ? {item:direct, kind:'direct', source:'direct'} : null;
+    });
+    return {
+      priority,
+      front,
+      rear,
+      rearTrucks,
+      rearDirects,
+      overflowTrucks: nonPriorityTrucks.slice(DOUBLE_BAYS + DOUBLE_CAPACITY_BAYS),
+      overflowDirects: data.directs.slice(rearDirects.length),
+      overflowVans: data.vans.slice(VANS_CAPACITY),
+      vans: data.vans.slice(0, VANS_CAPACITY)
+    };
+  }
+
+
   function matinalLabel(row) {
     const value = Number(row && (row.matinal || row.routeMatinal || 0));
     if (value === 1) return '1º MATINAL';
@@ -142,16 +168,12 @@
   function vehicleCard(item, label, kind, compact) {
     if (!item) {
       return '<article class="dwy-slot dwy-empty ' + (compact ? 'dwy-compact' : '') + '">' +
-        '<div class="dwy-slot-head"><span class="dwy-slot-code">' + esc(label) +
-        '</span><span class="dwy-slot-state">LIVRE</span></div>' +
-        '<strong class="dwy-empty-text">Disponível</strong></article>';
+        '<strong class="dwy-empty-text">LIVRE</strong></article>';
     }
-    const critical = !!item.row.critical || Number(item.row.priorityTier) === 1;
     const route = routeName(item);
-    const classes = ['dwy-slot','dwy-occupied','dwy-' + kind,compact ? 'dwy-compact' : '',critical ? 'dwy-critical' : ''].filter(Boolean).join(' ');
+    const classes = ['dwy-slot','dwy-occupied','dwy-' + kind,compact ? 'dwy-compact' : ''].join(' ');
     return '<article class="' + classes + '" title="' + esc(vehicleName(item) + ' • ' + route) + '">' +
-      '<div class="dwy-slot-head"><span class="dwy-slot-code">' + esc(label) +
-      '</span><span class="dwy-slot-state">OCUPADA</span></div>' +
+      (label ? '<span class="dwy-slot-code">' + esc(label) + '</span>' : '') +
       '<strong class="dwy-fleet">' + esc(vehicleName(item)) + '</strong>' +
       '<span class="dwy-route">' + esc(route) + '</span></article>';
   }
@@ -187,7 +209,7 @@
       '.dwy-zone-sub{color:#6f8295;font-size:9px;font-weight:700}',
       '.dwy-roof{grid-area:main;border-top:8px solid #e0b64d;background:linear-gradient(180deg,#fffdf6 0%,#f9fbfd 55%)}',
       '.dwy-roof-tag{display:inline-flex;align-items:center;gap:6px;color:#77531a;background:#fff3ce;border:1px solid #e5c777;border-radius:6px;padding:5px 8px;font-size:9px;font-weight:900}',
-      '.dwy-bays{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;direction:rtl}',
+      '.dwy-bays{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px}',
       '.dwy-bay{direction:ltr;min-width:0;border:1px solid #c9d4df;border-radius:6px;background:#e3eaf1;padding:3px;display:flex;flex-direction:column;gap:3px}',
       '.dwy-bay-label{text-align:center;font-size:8px;font-weight:950;color:#52677c;padding:2px 0}',
       '.dwy-bay-places{display:grid;grid-template-rows:1fr 1fr;gap:3px;min-height:155px}',
@@ -205,6 +227,7 @@
       '.dwy-occupied .dwy-slot-code{color:#d9e6f1}',
       '.dwy-occupied .dwy-slot-state{color:#bad0e1}',
       '.dwy-main.dwy-critical,.dwy-priority.dwy-critical{border-color:#ba8232;background:#62461d}',
+      '.dwy-direct{border-color:#62869a;background:#36596d}',
       '.dwy-van{border-color:#438194;background:#1d5664}',
       '.dwy-matinal,.dwy-critical-tag{display:none!important}',
       '.dwy-aisle{grid-area:aisle;min-height:95px;border:2px dashed #8fa2b5;border-radius:12px;background:repeating-linear-gradient(135deg,#e5ebf1,#e5ebf1 12px,#edf2f6 12px,#edf2f6 24px);display:flex;align-items:center;justify-content:center;gap:18px;padding:10px;text-align:center;color:#526a80}',
@@ -212,7 +235,7 @@
       '.dwy-aisle-label strong{display:block;font-size:13px;color:#304a61;font-weight:950;letter-spacing:.04em}',
       '.dwy-aisle-label small{display:block;font-size:9px;color:#71869a;margin-top:3px}',
       '.dwy-priority-zone{grid-area:priority;border-left:7px solid #e0b64d;background:#fffdf8}',
-      '.dwy-priority-slots{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;direction:rtl}.dwy-priority-slots .dwy-slot{direction:ltr}',
+      '.dwy-priority-slots{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}',
       '.dwy-priority-slots .dwy-slot{min-height:92px;background:#fbf4e7;border-color:#cda55e}',
       '.dwy-priority-slots .dwy-occupied{background:#5b411c;border-color:#cda55e}',
       '.dwy-priority-slots .dwy-empty{background:#fffdf9}',
@@ -329,59 +352,102 @@
   }
 
   function buildExcelRows(data) {
+    const allocation = allocateYard(data);
     const rows = [[
       'ÁREA','POSIÇÃO','STATUS','FROTA','PLACA','MOTORISTA','ROTA(S)',
       'CLASSIFICAÇÃO','MATINAL','PRIORIDADE','PONTUAÇÃO','OBSERVAÇÃO'
     ]];
-    const priority = data.trucks.slice(0, PRIORITY_CAPACITY);
-    const main = data.trucks.slice(PRIORITY_CAPACITY, TOTAL_TRUCK_CAPACITY);
-    const overflowTrucks = data.trucks.slice(TOTAL_TRUCK_CAPACITY);
-    const vans = data.vans.slice(0, VANS_CAPACITY);
-    const overflowVans = data.vans.slice(VANS_CAPACITY);
-
     for (let i = 0; i < PRIORITY_CAPACITY; i++) {
-      rows.push(exportRow('CAMINHÕES PRIORITÁRIOS', 'P' + String(i + 1).padStart(2,'0'), priority[i]));
+      rows.push(exportRow('CAMINHÕES PRIORITÁRIOS', 'P' + String(i + 1).padStart(2,'0'), allocation.priority[i]));
     }
-    for (let bay = 0; bay < DOUBLE_BAYS; bay++) {
-      const number = String(bay + 1).padStart(2,'0');
-      rows.push(exportRow('GALPÃO AMARELO', 'B' + number + '-FRENTE', main[bay]));
+    for (let i = 0; i < DOUBLE_BAYS; i++) {
+      const number = String(i + 1).padStart(2,'0');
+      rows.push(exportRow('GALPÃO AMARELO', 'B' + number + '-POSIÇÃO 1', allocation.front[i]));
     }
-    for (let bay = 0; bay < DOUBLE_CAPACITY_BAYS; bay++) {
-      const number = String(bay + 1).padStart(2,'0');
-      rows.push(exportRow('GALPÃO AMARELO', 'B' + number + '-FUNDO', main[DOUBLE_BAYS + bay]));
+    for (let i = 0; i < DOUBLE_CAPACITY_BAYS; i++) {
+      const number = String(i + 1).padStart(2,'0');
+      const slot = allocation.rear[i];
+      rows.push(exportRow(
+        slot && slot.source === 'direct' ? 'DIRETA • GALPÃO' : 'GALPÃO AMARELO',
+        'B' + number + '-POSIÇÃO 2',
+        slot ? slot.item : null
+      ));
     }
     for (let i = 0; i < VANS_CAPACITY; i++) {
-      rows.push(exportRow('VANS', 'V' + String(i + 1).padStart(2,'0'), vans[i]));
+      rows.push(exportRow('VANS', 'V' + String(i + 1).padStart(2,'0'), allocation.vans[i]));
     }
-    data.directs.forEach((item,i) => rows.push(exportRow('DIRETAS / APOIO','D' + String(i + 1).padStart(2,'0'),item,'FILA DE APOIO')));
+    allocation.overflowDirects.forEach((item,i) => rows.push(exportRow('DIRETAS • EXCEDENTES','D' + String(i + 1).padStart(2,'0'),item,'PENDENTE')));
     data.retiras.forEach((item,i) => rows.push(exportRow('RETIRAS / APOIO','R' + String(i + 1).padStart(2,'0'),item,'FILA DE APOIO')));
-    overflowTrucks.forEach((item,i) => rows.push(exportRow('EXCEDENTE CAMINHÕES','E' + String(i + 1).padStart(2,'0'),item,'PENDENTE')));
-    overflowVans.forEach((item,i) => rows.push(exportRow('EXCEDENTE VANS','EV' + String(i + 1).padStart(2,'0'),item,'PENDENTE')));
+    allocation.overflowTrucks.forEach((item,i) => rows.push(exportRow('EXCEDENTE CAMINHÕES','E' + String(i + 1).padStart(2,'0'),item,'PENDENTE')));
+    allocation.overflowVans.forEach((item,i) => rows.push(exportRow('EXCEDENTE VANS','EV' + String(i + 1).padStart(2,'0'),item,'PENDENTE')));
     data.unidentified.forEach((row,i) => rows.push(exportRow('SEM IDENTIFICAÇÃO','N' + String(i + 1).padStart(2,'0'),{row:row,routes:[clean(row.route || row.routeName)]},'PENDENTE')));
-    return {rows, priority, main, overflowTrucks, vans, overflowVans};
+    return {rows, allocation};
   }
 
-  async function ensureYardXLSX() {
-    if (window.XLSX && window.XLSX.utils && window.XLSX.writeFile) return window.XLSX;
-    const src = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
-    await new Promise(function (resolve,reject) {
-      const existing = Array.from(document.scripts).find(script => script.src === src);
-      if (existing) {
-        existing.addEventListener('load',resolve,{once:true});
-        existing.addEventListener('error',reject,{once:true});
-        return;
-      }
+
+  function loadYardScript(key, src, test) {
+    if (test()) return Promise.resolve();
+    window.__DWS_YARD_EXPORT_LOADS__ = window.__DWS_YARD_EXPORT_LOADS__ || {};
+    if (window.__DWS_YARD_EXPORT_LOADS__[key]) return window.__DWS_YARD_EXPORT_LOADS__[key];
+    window.__DWS_YARD_EXPORT_LOADS__[key] = new Promise((resolve,reject) => {
       const script = document.createElement('script');
       script.src = src;
       script.async = true;
-      script.onload = resolve;
-      script.onerror = () => reject(new Error('Não foi possível carregar a biblioteca de exportação Excel.'));
+      script.crossOrigin = 'anonymous';
+      script.onload = () => test()
+        ? resolve()
+        : reject(new Error('A biblioteca ' + key + ' carregou sem disponibilizar o recurso esperado.'));
+      script.onerror = () => reject(new Error('Não foi possível carregar a biblioteca ' + key + '.'));
       document.head.appendChild(script);
     });
-    if (!(window.XLSX && window.XLSX.utils && window.XLSX.writeFile)) {
-      throw new Error('A biblioteca Excel carregou, mas não disponibilizou as funções necessárias.');
+    return window.__DWS_YARD_EXPORT_LOADS__[key];
+  }
+
+  async function ensureCaptureLibrary() {
+    await loadYardScript(
+      'html2canvas',
+      'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+      () => typeof window.html2canvas === 'function'
+    );
+    return window.html2canvas;
+  }
+
+  async function captureCroquiCanvas() {
+    const root = document.getElementById(ROOT_ID);
+    const map = root && root.querySelector('.dwy-map-frame');
+    if (!map) throw new Error('O croqui não está visível para exportação.');
+    const html2canvas = await ensureCaptureLibrary();
+    await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+    const width = Math.max(map.scrollWidth, Math.ceil(map.getBoundingClientRect().width));
+    const height = Math.max(map.scrollHeight, Math.ceil(map.getBoundingClientRect().height));
+    const canvas = await html2canvas(map, {
+      backgroundColor:'#eaf0f6',
+      scale:2,
+      useCORS:true,
+      logging:false,
+      width:width,
+      height:height,
+      windowWidth:Math.max(document.documentElement.clientWidth,width),
+      windowHeight:Math.max(document.documentElement.clientHeight,height),
+      scrollX:0,
+      scrollY:0
+    });
+    if (!canvas || !canvas.width || !canvas.height) {
+      throw new Error('O croqui foi capturado sem conteúdo. Verifique se a tela do Pátio está aberta.');
     }
-    return window.XLSX;
+    return canvas;
+  }
+
+  function downloadYardFile(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
   async function exportExcel() {
@@ -390,68 +456,101 @@
     const button = root.querySelector('#dwyExcel');
     if (button) { button.disabled = true; button.textContent = 'Gerando Excel...'; }
     try {
-      const XLSX = await ensureYardXLSX();
+      await loadYardScript(
+        'ExcelJS',
+        'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+        () => !!(window.ExcelJS && window.ExcelJS.Workbook)
+      );
+      const canvas = await captureCroquiCanvas();
+      const imageData = canvas.toDataURL('image/png');
       const data = vehicleData();
       const built = buildExcelRows(data);
+      const allocation = built.allocation;
       const context = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
       const opDate = clean(context.operationDate) || '';
-      const book = XLSX.utils.book_new();
+      const workbook = new window.ExcelJS.Workbook();
+      workbook.creator = 'Painel Roteirizador • Império';
+      workbook.subject = 'Croqui operacional do pátio';
+      workbook.title = 'Croqui do Pátio';
+      workbook.created = new Date();
 
-      const layout = XLSX.utils.aoa_to_sheet(built.rows);
-      layout['!cols'] = [
-        {wch:24},{wch:18},{wch:17},{wch:12},{wch:14},{wch:24},
-        {wch:34},{wch:24},{wch:16},{wch:14},{wch:13},{wch:34}
+      const croqui = workbook.addWorksheet('Croqui', {
+        views:[{showGridLines:false}],
+        pageSetup:{
+          orientation:'landscape',
+          paperSize:8,
+          fitToPage:true,
+          fitToWidth:1,
+          fitToHeight:1,
+          margins:{left:0.2,right:0.2,top:0.25,bottom:0.25,header:0,footer:0}
+        }
+      });
+      croqui.properties.defaultRowHeight = 20;
+      for (let col = 1; col <= 20; col++) croqui.getColumn(col).width = 12;
+      for (let row = 1; row <= 60; row++) croqui.getRow(row).height = 20;
+      const imageId = workbook.addImage({base64:imageData,extension:'png'});
+      const displayWidth = Math.min(1700,canvas.width);
+      const displayHeight = displayWidth * canvas.height / canvas.width;
+      croqui.addImage(imageId,{
+        tl:{col:0,row:0},
+        ext:{width:displayWidth,height:displayHeight}
+      });
+
+      const detail = workbook.addWorksheet('Dados', {
+        views:[{state:'frozen',ySplit:1,showGridLines:true}]
+      });
+      detail.addRows(built.rows);
+      detail.columns = [
+        {width:24},{width:20},{width:17},{width:12},{width:14},{width:24},
+        {width:34},{width:24},{width:16},{width:14},{width:13},{width:34}
       ];
-      layout['!autofilter'] = {ref:XLSX.utils.encode_range({
-        s:{r:0,c:0},e:{r:built.rows.length - 1,c:11}
-      })};
-      for (let col = 0; col < 12; col++) {
-        const cell = layout[XLSX.utils.encode_cell({r:0,c:col})];
-        if (cell) cell.s = {
-          font:{bold:true,color:{rgb:'FFFFFF'}},
-          fill:{fgColor:{rgb:'17324B'}},
-          alignment:{vertical:'center',horizontal:'center',wrapText:true}
-        };
-      }
-      layout['!rows'] = [{hpt:30}];
-      XLSX.utils.book_append_sheet(book,layout,'Posições');
+      detail.autoFilter = {from:'A1',to:'L' + built.rows.length};
+      detail.getRow(1).height = 30;
+      detail.getRow(1).eachCell(cell => {
+        cell.font = {bold:true,color:{argb:'FFFFFFFF'}};
+        cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF17324B'}};
+        cell.alignment = {vertical:'middle',horizontal:'center',wrapText:true};
+      });
+      detail.eachRow((row,rowNumber) => {
+        if (rowNumber === 1) return;
+        row.eachCell(cell => {
+          cell.alignment = {vertical:'middle',wrapText:true};
+        });
+      });
 
-      const occupiedPriority = built.priority.filter(Boolean).length;
-      const occupiedMain = built.main.filter(Boolean).length;
-      const occupiedVans = built.vans.filter(Boolean).length;
+      const summary = workbook.addWorksheet('Resumo');
+      const occupiedPriority = allocation.priority.filter(Boolean).length;
+      const occupiedFront = allocation.front.filter(Boolean).length;
+      const occupiedRear = allocation.rear.filter(Boolean).length;
+      const occupiedVans = allocation.vans.filter(Boolean).length;
       const summaryRows = [
-        ['RESUMO DO PÁTIO',''],
+        ['RESUMO DO PÁTIO'],
         ['Data da operação',opDate ? dateLabel(opDate) : 'Aguardando PCD'],
         ['Fonte',clean(window.__DWS_PRIORITY_SOURCE__) || 'PCD/MAPA + Priorização'],
-        ['SETOR','CAPACIDADE','OCUPADAS','LIVRES / PENDÊNCIAS'],
-        ['Prioritárias',PRIORITY_CAPACITY,occupiedPriority,PRIORITY_CAPACITY - occupiedPriority],
-        ['Galpão amarelo',MAIN_CAPACITY,occupiedMain,MAIN_CAPACITY - occupiedMain],
-        ['Vans',VANS_CAPACITY,occupiedVans,VANS_CAPACITY - occupiedVans],
-        ['Diretas / apoio','—',data.directs.length,'Fila separada'],
-        ['Retiras / apoio','—',data.retiras.length,'Fila separada'],
-        ['Excedentes caminhões','—',built.overflowTrucks.length,'Ver aba Posições'],
-        ['Excedentes vans','—',built.overflowVans.length,'Ver aba Posições'],
-        ['Sem frota/placa','—',data.unidentified.length,'Ver aba Posições']
+        [],
+        ['SETOR','CAPACIDADE','OCUPADAS','LIVRES'],
+        ['Prioritárias',PRIORITY_CAPACITY,occupiedPriority,PRIORITY_CAPACITY-occupiedPriority],
+        ['Galpão • frente',DOUBLE_BAYS,occupiedFront,DOUBLE_BAYS-occupiedFront],
+        ['Galpão • fundo',DOUBLE_CAPACITY_BAYS,occupiedRear,DOUBLE_CAPACITY_BAYS-occupiedRear],
+        ['Vans',VANS_CAPACITY,occupiedVans,VANS_CAPACITY-occupiedVans],
+        ['Diretas posicionadas no fundo',allocation.rearDirects.length],
+        ['Diretas excedentes',allocation.overflowDirects.length],
+        ['Retiras / apoio',data.retiras.length],
+        ['Caminhões excedentes',allocation.overflowTrucks.length],
+        ['Vans excedentes',allocation.overflowVans.length],
+        ['Sem identificação',data.unidentified.length]
       ];
-      const summary = XLSX.utils.aoa_to_sheet(summaryRows);
-      summary['!cols'] = [{wch:28},{wch:18},{wch:16},{wch:24}];
-      for (let col = 0; col < 4; col++) {
-        const cell = summary[XLSX.utils.encode_cell({r:0,c:col})];
-        if (cell) cell.s = {
-          font:{bold:true,color:{rgb:'FFFFFF'},sz:14},
-          fill:{fgColor:{rgb:'17324B'}}
-        };
-        const header = summary[XLSX.utils.encode_cell({r:3,c:col})];
-        if (header) header.s = {
-          font:{bold:true,color:{rgb:'FFFFFF'}},
-          fill:{fgColor:{rgb:'36556F'}},
-          alignment:{horizontal:'center'}
-        };
-      }
-      XLSX.utils.book_append_sheet(book,summary,'Resumo');
+      summary.addRows(summaryRows);
+      summary.columns = [{width:34},{width:18},{width:16},{width:16}];
+      summary.getRow(1).font = {bold:true,color:{argb:'FFFFFFFF'},size:14};
+      summary.getRow(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF17324B'}};
+      summary.getRow(5).font = {bold:true,color:{argb:'FFFFFFFF'}};
+      summary.getRow(5).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF36556F'}};
+      summary.views = [{showGridLines:false}];
 
-      const filename = 'Patio-' + (opDate || saoPauloDate()) + '.xlsx';
-      XLSX.writeFile(book,filename,{compression:true});
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      downloadYardFile(blob,'Patio-' + (opDate || saoPauloDate()) + '.xlsx');
     } catch (error) {
       alert('Não foi possível exportar o Excel: ' + (error && error.message ? error.message : error));
     } finally {
@@ -459,14 +558,38 @@
     }
   }
 
-  function exportPdf() {
+  async function exportPdf() {
     const root = document.getElementById(ROOT_ID);
     if (!root) return;
-    const previousTitle = document.title;
-    const context = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
-    document.title = 'Patio-' + (clean(context.operationDate) || saoPauloDate());
-    window.print();
-    window.setTimeout(function () { document.title = previousTitle; },1200);
+    const button = root.querySelector('#dwyPrint');
+    if (button) { button.disabled = true; button.textContent = 'Gerando PDF...'; }
+    try {
+      await loadYardScript(
+        'jsPDF',
+        'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',
+        () => !!((window.jspdf && window.jspdf.jsPDF) || window.jsPDF)
+      );
+      const canvas = await captureCroquiCanvas();
+      const image = canvas.toDataURL('image/png');
+      const JsPDF = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+      const pdf = new JsPDF({orientation:'landscape',unit:'mm',format:'a3',compress:true});
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 8;
+      const scale = Math.min((pageWidth-2*margin)/canvas.width,(pageHeight-2*margin)/canvas.height);
+      const imageWidth = canvas.width*scale;
+      const imageHeight = canvas.height*scale;
+      const x = (pageWidth-imageWidth)/2;
+      const y = (pageHeight-imageHeight)/2;
+      const context = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
+      pdf.setProperties({title:'Croqui do Pátio ' + (clean(context.operationDate) || saoPauloDate())});
+      pdf.addImage(image,'PNG',x,y,imageWidth,imageHeight,undefined,'FAST');
+      pdf.save('Patio-' + (clean(context.operationDate) || saoPauloDate()) + '.pdf');
+    } catch (error) {
+      alert('Não foi possível gerar o PDF: ' + (error && error.message ? error.message : error));
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Exportar PDF'; }
+    }
   }
 
   function attachBoard(view) {
@@ -485,13 +608,9 @@
 
   function renderBoard() {
     const root = document.getElementById(ROOT_ID);
-    if (!root) return {sourceCount:0,trucks:0,vans:0};
+    if (!root) return {sourceCount:0,trucks:0,vans:0,directs:0};
     const data = vehicleData();
-    const priority = data.trucks.slice(0,PRIORITY_CAPACITY);
-    const main = data.trucks.slice(PRIORITY_CAPACITY,TOTAL_TRUCK_CAPACITY);
-    const overflowTrucks = data.trucks.slice(TOTAL_TRUCK_CAPACITY);
-    const vans = data.vans.slice(0,VANS_CAPACITY);
-    const overflowVans = data.vans.slice(VANS_CAPACITY);
+    const allocation = allocateYard(data);
 
     const context = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
     const operationDate = clean(context.operationDate) || '';
@@ -500,45 +619,49 @@
 
     root.querySelector('#dwyPrioritySlots').innerHTML =
       Array.from({length:PRIORITY_CAPACITY},(_,i) =>
-        vehicleCard(priority[i],'P' + String(i + 1).padStart(2,'0'),'priority',false)
+        vehicleCard(allocation.priority[i],'P' + String(i + 1).padStart(2,'0'),'priority',false)
       ).join('');
 
     root.querySelector('#dwyBays').innerHTML =
       Array.from({length:DOUBLE_BAYS},(_,i) => {
-        const front = main[i];
-        const back = i < DOUBLE_CAPACITY_BAYS ? main[DOUBLE_BAYS + i] : null;
+        const front = allocation.front[i] || null;
+        const rearSlot = i < DOUBLE_CAPACITY_BAYS ? allocation.rear[i] : null;
         const number = String(i + 1).padStart(2,'0');
         const placesClass = i < DOUBLE_CAPACITY_BAYS ? 'dwy-bay-places' : 'dwy-bay-places single';
         return '<article class="dwy-bay"><div class="dwy-bay-label">BAIA ' + number + '</div>' +
           '<div class="' + placesClass + '">' +
-            vehicleCard(front,number + ' • FRENTE','main',true) +
-            (i < DOUBLE_CAPACITY_BAYS ? vehicleCard(back,number + ' • FUNDO','main',true) : '') +
+            vehicleCard(front,'','main',true) +
+            (i < DOUBLE_CAPACITY_BAYS
+              ? vehicleCard(rearSlot && rearSlot.item,'',rearSlot ? rearSlot.kind : 'main',true)
+              : '') +
           '</div></article>';
       }).join('');
 
     root.querySelector('#dwyVans').innerHTML =
       Array.from({length:VANS_CAPACITY},(_,i) =>
-        vehicleCard(vans[i],'V' + String(i + 1).padStart(2,'0'),'van',false)
+        vehicleCard(allocation.vans[i],'','van',false)
       ).join('');
 
-    const directList = data.directs.length
-      ? data.directs.map((item,i) => supportCard(item,i,'D')).join('')
-      : '<div class="dwy-no-items">Nenhuma direta nesta operação.</div>';
+    const directOverflowList = allocation.overflowDirects.length
+      ? allocation.overflowDirects.map((item,i) => supportCard(item,i,'D')).join('')
+      : '';
     const retiraList = data.retiras.length
       ? data.retiras.map((item,i) => supportCard(item,i,'R')).join('')
       : '<div class="dwy-no-items">Nenhuma retira nesta operação.</div>';
-    const overflowTruckList = overflowTrucks.length
-      ? overflowTrucks.map((item,i) => supportCard(item,i,'E')).join('') : '';
-    const overflowVanList = overflowVans.length
-      ? overflowVans.map((item,i) => supportCard(item,i,'EV')).join('') : '';
+    const overflowTruckList = allocation.overflowTrucks.length
+      ? allocation.overflowTrucks.map((item,i) => supportCard(item,i,'E')).join('') : '';
+    const overflowVanList = allocation.overflowVans.length
+      ? allocation.overflowVans.map((item,i) => supportCard(item,i,'EV')).join('') : '';
     const unidentifiedList = data.unidentified.length
       ? data.unidentified.map((row,i) =>
           supportCard({row:row,routes:[clean(row.route || row.routeName)]},i,'N')
         ).join('') : '';
-
     const pendingList = overflowTruckList + overflowVanList + unidentifiedList;
+
     root.querySelector('#dwySupport').innerHTML =
-      '<section class="dwy-support-zone"><div class="dwy-zone-heading"><h3 class="dwy-zone-title">DIRETAS • APOIO</h3><span class="dwy-zone-sub">' + data.directs.length + '</span></div><div class="dwy-support-list">' + directList + '</div></section>' +
+      (directOverflowList
+        ? '<section class="dwy-support-zone"><div class="dwy-zone-heading"><h3 class="dwy-zone-title">DIRETAS • EXCEDENTES</h3><span class="dwy-zone-sub">' + allocation.overflowDirects.length + '</span></div><div class="dwy-support-list">' + directOverflowList + '</div></section>'
+        : '') +
       '<section class="dwy-support-zone"><div class="dwy-zone-heading"><h3 class="dwy-zone-title">RETIRAS • APOIO</h3><span class="dwy-zone-sub">' + data.retiras.length + '</span></div><div class="dwy-support-list">' + retiraList + '</div></section>' +
       (pendingList ? '<section class="dwy-support-zone" style="grid-column:1/-1"><div class="dwy-zone-heading"><h3 class="dwy-zone-title">PENDÊNCIAS</h3><span class="dwy-zone-sub">Excedentes ou sem identificação</span></div><div class="dwy-support-list">' + pendingList + '</div></section>' : '');
 
@@ -548,8 +671,9 @@
     empty.hidden = !!data.sourceCount;
     empty.textContent = 'Aguardando o processamento do PCD/MAPA. Ao processar os relatórios, as rotas e frotas identificadas ocuparão automaticamente as posições.';
     const warnings = [];
-    if (overflowTrucks.length) warnings.push(overflowTrucks.length + ' caminhão(ões) excedem as 37 vagas mapeadas.');
-    if (overflowVans.length) warnings.push(overflowVans.length + ' van(s) excedem as 6 vagas do setor.');
+    if (allocation.overflowTrucks.length) warnings.push(allocation.overflowTrucks.length + ' caminhão(ões) excedem as 37 posições físicas para caminhões.');
+    if (allocation.overflowDirects.length) warnings.push(allocation.overflowDirects.length + ' direta(s) excedem os espaços de fundo disponíveis.');
+    if (allocation.overflowVans.length) warnings.push(allocation.overflowVans.length + ' van(s) excedem as 6 vagas do setor.');
     if (data.unidentified.length) warnings.push(data.unidentified.length + ' registro(s) sem frota/placa não foram alocados automaticamente.');
     const warning = root.querySelector('#dwyWarnings');
     warning.hidden = !warnings.length;
@@ -557,7 +681,14 @@
     root.dataset.operationDate = operationDate;
     root.dataset.truckCount = String(data.trucks.length);
     root.dataset.vanCount = String(data.vans.length);
-    return {sourceCount:data.sourceCount,trucks:data.trucks.length,vans:data.vans.length};
+    root.dataset.directsInRear = String(allocation.rearDirects.length);
+    return {
+      sourceCount:data.sourceCount,
+      trucks:data.trucks.length,
+      vans:data.vans.length,
+      directsInRear:allocation.rearDirects.length,
+      directsOverflow:allocation.overflowDirects.length
+    };
   }
 
   function scheduleMount() {
@@ -613,7 +744,7 @@
       render:renderBoard,
       mount:scheduleMount,
       getCapacity:function () {
-        return {priority:PRIORITY_CAPACITY, main:MAIN_CAPACITY, vans:VANS_CAPACITY, total:TOTAL_TRUCK_CAPACITY + VANS_CAPACITY, totalBays:DOUBLE_BAYS, doubleBays:DOUBLE_CAPACITY_BAYS, singleBays:DOUBLE_BAYS - DOUBLE_CAPACITY_BAYS};
+        return {priority:PRIORITY_CAPACITY, main:MAIN_CAPACITY, vans:VANS_CAPACITY, total:TOTAL_TRUCK_CAPACITY + VANS_CAPACITY, totalBays:DOUBLE_BAYS, doubleBays:DOUBLE_CAPACITY_BAYS, singleBays:DOUBLE_BAYS - DOUBLE_CAPACITY_BAYS, directSlots:DOUBLE_CAPACITY_BAYS};
       }
     };
   }

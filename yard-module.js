@@ -237,7 +237,7 @@
       '.dwy-aisle-label strong{display:block;font-size:13px;color:#304a61;font-weight:950;letter-spacing:.04em}',
       '.dwy-aisle-label small{display:block;font-size:9px;color:#71869a;margin-top:3px}',
       '.dwy-priority-zone{grid-area:priority;border-left:7px solid #e0b64d;background:#fffdf8}',
-      '.dwy-priority-slots{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}',
+      '.dwy-priority-slots{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;direction:rtl}.dwy-priority-slots .dwy-slot{direction:ltr}',
       '.dwy-priority-slots .dwy-slot{min-height:88px;transform:skewX(-4deg);background:#fbf4e7;border-color:#cda55e}',
       '.dwy-priority-slots .dwy-slot>*{transform:skewX(4deg)}',
       '.dwy-priority-slots .dwy-occupied{background:#5b411c;border-color:#cda55e}',
@@ -379,8 +379,8 @@
       const number = String(i + 1).padStart(2, '0');
       return '<article class="dwy-bay"><div class="dwy-bay-label">BAIA ' + number + '</div>' +
         '<div class="dwy-bay-places">' +
-          vehicleCard(front, number + ' • FRENTE', 'main', true) +
           vehicleCard(back, number + ' • FUNDO', 'main', true) +
+          vehicleCard(front, number + ' • FRENTE', 'main', true) +
         '</div></article>';
     }).join('');
     root.querySelector('#dwyBays').innerHTML = bays;
@@ -425,15 +425,11 @@
   }
 
   function scheduleMount() {
-    if (window.__DWS_YARD_MOUNT_PENDING__) return;
+    if (document.getElementById(ROOT_ID) || window.__DWS_YARD_MOUNT_PENDING__) return;
     window.__DWS_YARD_MOUNT_PENDING__ = true;
     window.requestAnimationFrame(function () {
       window.__DWS_YARD_MOUNT_PENDING__ = false;
-      const root = document.getElementById(ROOT_ID);
-      if (root) {
-        renderBoard();
-        return;
-      }
+      if (document.getElementById(ROOT_ID)) return;
       const view = findLegacyView();
       if (view) attachBoard(view);
     });

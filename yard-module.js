@@ -209,7 +209,7 @@
       '.dwy-zone-sub{color:#6f8295;font-size:9px;font-weight:700}',
       '.dwy-roof{grid-area:main;border-top:8px solid #e0b64d;background:linear-gradient(180deg,#fffdf6 0%,#f9fbfd 55%)}',
       '.dwy-roof-tag{display:inline-flex;align-items:center;gap:6px;color:#77531a;background:#fff3ce;border:1px solid #e5c777;border-radius:6px;padding:5px 8px;font-size:9px;font-weight:900}',
-      '.dwy-bays{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px}',
+      '.dwy-bays{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;direction:rtl}',
       '.dwy-bay{direction:ltr;min-width:0;border:1px solid #c9d4df;border-radius:6px;background:#e3eaf1;padding:3px;display:flex;flex-direction:column;gap:3px}',
       '.dwy-bay-label{text-align:center;font-size:8px;font-weight:950;color:#52677c;padding:2px 0}',
       '.dwy-bay-places{display:grid;grid-template-rows:1fr 1fr;gap:3px;min-height:155px}',

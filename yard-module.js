@@ -420,7 +420,7 @@
 
       for (let depth = 0; node && depth < 8; depth += 1, node = node.parentElement) {
         const label = clean(node.innerText || node.textContent)
-          .replace(/\\s+/g, ' ')
+          .replace(/\s+/g, ' ')
           .trim()
           .toLocaleLowerCase('pt-BR');
 

@@ -67,9 +67,20 @@
     return plate ? 'PLACA:' + plate : '';
   }
 
+  function matinalRank(row) {
+    const value = Number(row && (row.matinal || row.routeMatinal || 0));
+    return value >= 1 && value <= 3 ? value : 4;
+  }
+
   function comparePriority(a, b) {
     const groupDiff = groupOf(a.row) - groupOf(b.row);
     if (groupDiff) return groupDiff;
+
+    // A 1ª matinal precisa ficar nas posições mais próximas da saída.
+    // Dentro do mesmo matinal, prevalece a ordem oficial da priorização.
+    const matinalDiff = matinalRank(a.row) - matinalRank(b.row);
+    if (matinalDiff) return matinalDiff;
+
     const tierA = Number(a.row.priorityTier ?? a.row.priority_tier ?? 9);
     const tierB = Number(b.row.priorityTier ?? b.row.priority_tier ?? 9);
     if (tierA !== tierB) return tierA - tierB;
@@ -124,8 +135,17 @@
 
 
   function allocateYard(data) {
-    const priority = data.trucks.slice(0, PRIORITY_CAPACITY);
-    const nonPriorityTrucks = data.trucks.slice(PRIORITY_CAPACITY);
+    const firstMatinalTrucks = data.trucks.filter(item => matinalRank(item.row) === 1);
+    const otherTrucks = data.trucks.filter(item => matinalRank(item.row) !== 1);
+
+    // As 11 posições prioritárias + 14 frentes do galpão são as 25 posições
+    // de saída mais próximas. Nenhuma 1ª matinal é enviada ao fundo.
+    const firstMatinalFront = firstMatinalTrucks.slice(0, PRIORITY_CAPACITY + DOUBLE_BAYS);
+    const priorityMatinalOverflow = firstMatinalTrucks.slice(PRIORITY_CAPACITY + DOUBLE_BAYS);
+    const orderedFrontQueue = firstMatinalFront.concat(otherTrucks);
+
+    const priority = orderedFrontQueue.slice(0, PRIORITY_CAPACITY);
+    const nonPriorityTrucks = orderedFrontQueue.slice(PRIORITY_CAPACITY);
     const front = nonPriorityTrucks.slice(0, DOUBLE_BAYS);
     const rearTrucks = nonPriorityTrucks.slice(DOUBLE_BAYS, DOUBLE_BAYS + DOUBLE_CAPACITY_BAYS);
     const rearDirects = data.directs.slice(0, Math.max(0, DOUBLE_CAPACITY_BAYS - rearTrucks.length));
@@ -140,6 +160,7 @@
       rear,
       rearTrucks,
       rearDirects,
+      priorityMatinalOverflow,
       overflowTrucks: nonPriorityTrucks.slice(DOUBLE_BAYS + DOUBLE_CAPACITY_BAYS),
       overflowDirects: data.directs.slice(rearDirects.length),
       overflowVans: data.vans.slice(VANS_CAPACITY),
@@ -378,6 +399,7 @@
     }
     allocation.overflowDirects.forEach((item,i) => rows.push(exportRow('DIRETAS • EXCEDENTES','D' + String(i + 1).padStart(2,'0'),item,'PENDENTE')));
     data.retiras.forEach((item,i) => rows.push(exportRow('RETIRAS / APOIO','R' + String(i + 1).padStart(2,'0'),item,'FILA DE APOIO')));
+    allocation.priorityMatinalOverflow.forEach((item,i) => rows.push(exportRow('1º MATINAL • SEM VAGA FRONTAL','M1' + String(i + 1).padStart(2,'0'),item,'SEM VAGA ENTRE AS 25 POSIÇÕES FRONTAIS')));
     allocation.overflowTrucks.forEach((item,i) => rows.push(exportRow('EXCEDENTE CAMINHÕES','E' + String(i + 1).padStart(2,'0'),item,'PENDENTE')));
     allocation.overflowVans.forEach((item,i) => rows.push(exportRow('EXCEDENTE VANS','EV' + String(i + 1).padStart(2,'0'),item,'PENDENTE')));
     data.unidentified.forEach((row,i) => rows.push(exportRow('SEM IDENTIFICAÇÃO','N' + String(i + 1).padStart(2,'0'),{row:row,routes:[clean(row.route || row.routeName)]},'PENDENTE')));
@@ -536,6 +558,7 @@
         ['Diretas posicionadas no fundo',allocation.rearDirects.length],
         ['Diretas excedentes',allocation.overflowDirects.length],
         ['Retiras / apoio',data.retiras.length],
+        ['1º matinal sem vaga frontal',allocation.priorityMatinalOverflow.length],
         ['Caminhões excedentes',allocation.overflowTrucks.length],
         ['Vans excedentes',allocation.overflowVans.length],
         ['Sem identificação',data.unidentified.length]
@@ -630,10 +653,10 @@
         const placesClass = i < DOUBLE_CAPACITY_BAYS ? 'dwy-bay-places' : 'dwy-bay-places single';
         return '<article class="dwy-bay"><div class="dwy-bay-label">BAIA ' + number + '</div>' +
           '<div class="' + placesClass + '">' +
-            vehicleCard(front,'','main',true) +
             (i < DOUBLE_CAPACITY_BAYS
               ? vehicleCard(rearSlot && rearSlot.item,'',rearSlot ? rearSlot.kind : 'main',true)
               : '') +
+            vehicleCard(front,'','main',true) +
           '</div></article>';
       }).join('');
 
@@ -648,6 +671,8 @@
     const retiraList = data.retiras.length
       ? data.retiras.map((item,i) => supportCard(item,i,'R')).join('')
       : '<div class="dwy-no-items">Nenhuma retira nesta operação.</div>';
+    const firstMatinalOverflowList = allocation.priorityMatinalOverflow.length
+      ? allocation.priorityMatinalOverflow.map((item,i) => supportCard(item,i,'M1')).join('') : '';
     const overflowTruckList = allocation.overflowTrucks.length
       ? allocation.overflowTrucks.map((item,i) => supportCard(item,i,'E')).join('') : '';
     const overflowVanList = allocation.overflowVans.length
@@ -656,7 +681,7 @@
       ? data.unidentified.map((row,i) =>
           supportCard({row:row,routes:[clean(row.route || row.routeName)]},i,'N')
         ).join('') : '';
-    const pendingList = overflowTruckList + overflowVanList + unidentifiedList;
+    const pendingList = firstMatinalOverflowList + overflowTruckList + overflowVanList + unidentifiedList;
 
     root.querySelector('#dwySupport').innerHTML =
       (directOverflowList
@@ -671,6 +696,7 @@
     empty.hidden = !!data.sourceCount;
     empty.textContent = 'Aguardando o processamento do PCD/MAPA. Ao processar os relatórios, as rotas e frotas identificadas ocuparão automaticamente as posições.';
     const warnings = [];
+    if (allocation.priorityMatinalOverflow.length) warnings.push(allocation.priorityMatinalOverflow.length + ' veículo(s) de 1º matinal excedem as 25 posições mais próximas da saída; foram deixados como pendência, não no fundo.');
     if (allocation.overflowTrucks.length) warnings.push(allocation.overflowTrucks.length + ' caminhão(ões) excedem as 37 posições físicas para caminhões.');
     if (allocation.overflowDirects.length) warnings.push(allocation.overflowDirects.length + ' direta(s) excedem os espaços de fundo disponíveis.');
     if (allocation.overflowVans.length) warnings.push(allocation.overflowVans.length + ' van(s) excedem as 6 vagas do setor.');
@@ -687,7 +713,8 @@
       trucks:data.trucks.length,
       vans:data.vans.length,
       directsInRear:allocation.rearDirects.length,
-      directsOverflow:allocation.overflowDirects.length
+      directsOverflow:allocation.overflowDirects.length,
+      firstMatinalOverflow:allocation.priorityMatinalOverflow.length
     };
   }
 

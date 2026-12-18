@@ -1,26 +1,29 @@
 /* PÁTIO / POSIÇÕES • Painel Roteirizador
- * Distribuição visual baseada na ordem oficial de window.__DWS_PRIORITY_ITEMS__.
- * Não recalcula prioridade, não altera os registros PCD e não grava posições fictícias.
+ * Croqui operacional baseado nas fotos reais enviadas e no layout aprovado.
+ * 11 vagas prioritárias junto ao prédio, 14 baias duplas sob o galpão amarelo,
+ * área de vans à direita e corredor central de circulação.
+ * Os dados dos veículos vêm exclusivamente da Matriz / PCD e da Priorização.
  */
 (function () {
   'use strict';
-  if (window.__DWS_YARD_POSITIONS_V1__) return;
-  window.__DWS_YARD_POSITIONS_V1__ = true;
+  if (window.__DWS_YARD_POSITIONS_V3__) return;
+  window.__DWS_YARD_POSITIONS_V3__ = true;
 
-  const STYLE_ID = 'dwsYardPositionsStyles';
-  const MODAL_ID = 'dwsYardPositionsModal';
-  const BUTTON_ID = 'dwsYardPositionsOpen';
-  const TRUCK_PRIORITY_CAPACITY = 11;
-  const MAIN_COLUMNS = 14;
-  const MAIN_CAPACITY = MAIN_COLUMNS * 2;
-  const TOTAL_TRUCK_CAPACITY = TRUCK_PRIORITY_CAPACITY + MAIN_CAPACITY;
+  const ROOT_ID = 'dwsYardRealBoard';
+  const STYLE_ID = 'dwsYardRealStyles';
+  const PRIORITY_CAPACITY = 11;
+  const DOUBLE_BAYS = 14;
+  const MAIN_CAPACITY = DOUBLE_BAYS * 2;
+  const TOTAL_TRUCK_CAPACITY = PRIORITY_CAPACITY + MAIN_CAPACITY;
 
   const clean = value => String(value == null ? '' : value).trim();
-  const escapeHtml = value => clean(value).replace(/[&<>"']/g, character => ({
+  const norm = value => clean(value).normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const esc = value => clean(value).replace(/[&<>"']/g, ch => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-  }[character]));
+  }[ch]));
 
-  function localDateISO() {
+  function saoPauloDate() {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit'
     }).formatToParts(new Date());
@@ -28,12 +31,12 @@
     return values.year + '-' + values.month + '-' + values.day;
   }
 
-  function displayDate(value) {
+  function dateLabel(value) {
     const match = clean(value).match(/^(20\d{2})-(\d{2})-(\d{2})$/);
     return match ? match[3] + '/' + match[2] + '/' + match[1] : 'Data não identificada';
   }
 
-  function priorityGroup(row) {
+  function groupOf(row) {
     const explicit = Number(row && row.priorityGroup);
     if (Number.isFinite(explicit) && explicit >= 0 && explicit <= 3) return explicit;
     if (row && row.isRetira) return 3;
@@ -41,122 +44,142 @@
     if (row && row.isVan) return 1;
     const type = clean(row && (row.vehicleType || row.vehicle_type));
     if (/van|furg[aã]o/i.test(type)) return 1;
-    const description = clean(row && (row.priorityClass || row.class || row.category)).toLowerCase();
+    const description = norm(row && (row.priorityClass || row.class || row.category));
     if (description.includes('retira')) return 3;
     if (description.includes('direta')) return 2;
     if (description.includes('van')) return 1;
     return 0;
   }
 
-  function vehicleLabel(row) {
+  function fleetNumber(row) {
     const raw = clean(row && (
       row.vehicle || row.fleet || row.fleetNumber || row.vehicleNumber ||
       row.frota || row.numeroFrota
     ));
-    const digits = raw.replace(/\D/g, '');
-    return digits || '';
+    return raw.replace(/\D/g, '');
   }
 
   function vehicleKey(row) {
-    const fleet = vehicleLabel(row);
+    const fleet = fleetNumber(row);
     if (fleet) return 'FROTA:' + fleet;
     const plate = clean(row && (row.plate || row.placa)).toUpperCase().replace(/[^A-Z0-9]/g, '');
     return plate ? 'PLACA:' + plate : '';
   }
 
-  function priorityComparator(a, b) {
-    const groupDiff = priorityGroup(a.row) - priorityGroup(b.row);
+  function comparePriority(a, b) {
+    const groupDiff = groupOf(a.row) - groupOf(b.row);
     if (groupDiff) return groupDiff;
     const tierA = Number(a.row.priorityTier ?? a.row.priority_tier ?? 9);
     const tierB = Number(b.row.priorityTier ?? b.row.priority_tier ?? 9);
     if (tierA !== tierB) return tierA - tierB;
-    const priorityA = Number(a.row.priority ?? 0);
-    const priorityB = Number(b.row.priority ?? 0);
-    if (priorityA !== priorityB) return priorityB - priorityA;
+    const pA = Number(a.row.priority ?? 0);
+    const pB = Number(b.row.priority ?? 0);
+    if (pA !== pB) return pB - pA;
     const scoreA = Number(a.row.score ?? 0);
     const scoreB = Number(b.row.score ?? 0);
     if (scoreA !== scoreB) return scoreB - scoreA;
     return a.index - b.index;
   }
 
-  function getVehicles() {
+  function vehicleData() {
     const source = Array.isArray(window.__DWS_PRIORITY_ITEMS__) ? window.__DWS_PRIORITY_ITEMS__ : [];
-    const ordered = source.map((row, index) => ({row:row || {}, index:index})).sort(priorityComparator);
-    const byVehicle = new Map();
+    const ordered = source.map((row, index) => ({row:row || {}, index:index})).sort(comparePriority);
+    const unique = new Map();
     const unidentified = [];
 
     ordered.forEach(entry => {
-      const key = vehicleKey(entry.row);
+      const row = entry.row;
+      const key = vehicleKey(row);
       if (!key) {
-        unidentified.push(entry.row);
+        unidentified.push(row);
         return;
       }
-      const current = byVehicle.get(key);
+      const current = unique.get(key);
       if (!current) {
-        byVehicle.set(key, {
-          row:entry.row,
+        unique.set(key, {
+          row:row,
           key:key,
-          group:priorityGroup(entry.row),
-          routes:[clean(entry.row.route || entry.row.routeName)].filter(Boolean),
-          sourceRows:1
+          group:groupOf(row),
+          routes:[clean(row.route || row.routeName)].filter(Boolean),
+          routeRows:1
         });
         return;
       }
-      current.sourceRows += 1;
-      const route = clean(entry.row.route || entry.row.routeName);
+      current.routeRows += 1;
+      const route = clean(row.route || row.routeName);
       if (route && !current.routes.includes(route)) current.routes.push(route);
     });
 
-    const vehicles = Array.from(byVehicle.values());
+    const all = Array.from(unique.values());
     return {
-      trucks:vehicles.filter(item => item.group === 0),
-      vans:vehicles.filter(item => item.group === 1),
-      directs:vehicles.filter(item => item.group === 2),
-      retiras:vehicles.filter(item => item.group === 3),
+      trucks:all.filter(item => item.group === 0),
+      vans:all.filter(item => item.group === 1),
+      directs:all.filter(item => item.group === 2),
+      retiras:all.filter(item => item.group === 3),
       unidentified:unidentified,
       sourceCount:source.length
     };
   }
 
-  function fleetText(item) {
-    return vehicleLabel(item.row) || clean(item.row.plate || item.row.placa) || 'Frota N/D';
+  function matinalLabel(row) {
+    const value = Number(row && (row.matinal || row.routeMatinal || 0));
+    if (value === 1) return '1º MATINAL';
+    if (value === 2) return '2º MATINAL';
+    if (value === 3) return 'DEMAIS';
+    return '';
   }
 
-  function vehicleTitle(item) {
+  function vehicleName(item) {
+    return fleetNumber(item.row) || clean(item.row.plate || item.row.placa) || 'Frota N/D';
+  }
+
+  function routeName(item) {
     const row = item.row || {};
-    const route = clean(row.route || row.routeName) || 'Rota não identificada';
-    const plate = clean(row.plate || row.placa);
-    const routes = item.routes.length > 1 ? ' • ' + item.routes.length + ' rotas vinculadas' : '';
-    return route + (plate ? ' • ' + plate : '') + routes;
+    return clean(row.route || row.routeName) || 'Rota não identificada';
   }
 
-  function vehicleTile(item, label, extraClass) {
+  function vehicleCard(item, label, kind, compact) {
     if (!item) {
-      return '<div class="ym-slot ym-empty" aria-label="' + escapeHtml(label) + ' livre">' +
-        '<span class="ym-slot-label">' + escapeHtml(label) + '</span><span class="ym-free">LIVRE</span></div>';
+      return '<article class="dwy-slot dwy-empty ' + (compact ? 'dwy-compact' : '') + '">' +
+        '<div class="dwy-slot-head"><span class="dwy-slot-code">' + esc(label) +
+        '</span><span class="dwy-slot-state">LIVRE</span></div>' +
+        '<strong class="dwy-empty-text">Disponível</strong></article>';
     }
+
     const row = item.row || {};
-    const critical = row.critical || Number(row.priorityTier) === 1;
+    const matinal = matinalLabel(row);
+    const critical = !!row.critical || Number(row.priorityTier) === 1;
     const plate = clean(row.plate || row.placa);
-    const route = clean(row.route || row.routeName);
-    const title = vehicleTitle(item);
-    const routeText = route.length > 26 ? route.slice(0, 24) + '…' : route;
-    return '<div class="ym-slot ' + (extraClass || '') + (critical ? ' ym-critical' : '') +
-      '" title="' + escapeHtml(title) + '">' +
-      '<span class="ym-slot-label">' + escapeHtml(label) + '</span>' +
-      '<strong class="ym-fleet">' + escapeHtml(fleetText(item)) + '</strong>' +
-      '<span class="ym-route">' + escapeHtml(routeText || plate || 'Rota não identificada') + '</span>' +
-      (item.routes.length > 1 ? '<span class="ym-multi">' + item.routes.length + ' rotas</span>' : '') +
-      '</div>';
+    const driver = clean(row.driver || row.motorista);
+    const routes = item.routes.length > 1 ? item.routes.length + ' rotas' : routeName(item);
+    const extra = [plate, driver].filter(Boolean).join(' • ');
+    const classes = [
+      'dwy-slot','dwy-occupied','dwy-' + kind,
+      compact ? 'dwy-compact' : '',
+      critical ? 'dwy-critical' : '',
+      matinal === '1º MATINAL' ? 'dwy-matinal-1' : '',
+      matinal === '2º MATINAL' ? 'dwy-matinal-2' : '',
+      matinal === 'DEMAIS' ? 'dwy-matinal-3' : ''
+    ].filter(Boolean).join(' ');
+
+    return '<article class="' + classes + '" title="' + esc(routeName(item) + (plate ? ' • ' + plate : '') + (driver ? ' • ' + driver : '')) + '">' +
+      '<div class="dwy-slot-head"><span class="dwy-slot-code">' + esc(label) +
+      '</span><span class="dwy-slot-state">OCUPADA</span></div>' +
+      '<strong class="dwy-fleet">' + esc(vehicleName(item)) + '</strong>' +
+      '<span class="dwy-route">' + esc(routes) + '</span>' +
+      (extra ? '<small class="dwy-extra">' + esc(extra) + '</small>' : '') +
+      (matinal ? '<span class="dwy-matinal">' + esc(matinal) + '</span>' : '') +
+      (critical ? '<span class="dwy-critical-tag">PRIORIDADE</span>' : '') +
+      '</article>';
   }
 
-  function queueTile(item, index, prefix) {
-    const row = item.row || {};
-    const details = clean(row.route || row.routeName) || clean(row.plate || row.placa) || 'Rota não identificada';
-    return '<div class="ym-queue-item" title="' + escapeHtml(vehicleTitle(item)) + '">' +
-      '<span class="ym-queue-index">' + prefix + String(index + 1).padStart(2, '0') + '</span>' +
-      '<strong>' + escapeHtml(fleetText(item)) + '</strong>' +
-      '<small>' + escapeHtml(details) + '</small></div>';
+  function supportCard(item, index, prefix) {
+    const plate = clean(item.row && (item.row.plate || item.row.placa));
+    return '<article class="dwy-support-card">' +
+      '<span class="dwy-support-index">' + prefix + String(index + 1).padStart(2, '0') + '</span>' +
+      '<strong>' + esc(vehicleName(item)) + '</strong>' +
+      '<span>' + esc(routeName(item)) + (plate ? ' • ' + esc(plate) : '') + '</span>' +
+      '</article>';
   }
 
   function installStyles() {
@@ -164,337 +187,302 @@
     const style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = [
-      '#'+MODAL_ID+'{position:fixed;inset:0;z-index:100000;display:none;overflow:auto;background:rgba(3,10,18,.94);color:#eaf2fb;font:13px/1.4 "Segoe UI",Arial,sans-serif;padding:18px;box-sizing:border-box}',
-      '#'+MODAL_ID+'.is-open{display:block}',
-      '#'+MODAL_ID+' *{box-sizing:border-box}',
-      '#'+MODAL_ID+' .ym-shell{max-width:1600px;margin:0 auto}',
-      '#'+MODAL_ID+' .ym-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 14px}',
-      '#'+MODAL_ID+' .ym-title{margin:0;font-size:24px;font-weight:850;letter-spacing:-.025em;color:#fff}',
-      '#'+MODAL_ID+' .ym-subtitle{margin:4px 0 0;color:#9eb4c9;font-size:11px}',
-      '#'+MODAL_ID+' .ym-actions{display:flex;gap:8px;flex-wrap:wrap}',
-      '#'+MODAL_ID+' .ym-btn{border:1px solid #34516b;border-radius:9px;padding:9px 13px;background:#10283e;color:#edf5fc;font-weight:750;font-size:11px;cursor:pointer}',
-      '#'+MODAL_ID+' .ym-btn.primary{background:#f47a20;border-color:#f47a20;color:#fff}',
-      '#'+MODAL_ID+' .ym-btn.close{background:#202f3e}',
-      '#'+MODAL_ID+' .ym-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 12px}',
-      '#'+MODAL_ID+' .ym-kpi{border:1px solid #29445c;border-radius:10px;background:#0b1d2f;padding:9px 11px;min-width:0}',
-      '#'+MODAL_ID+' .ym-kpi span{display:block;color:#94abc0;font-size:9px;text-transform:uppercase;letter-spacing:.06em;font-weight:800}',
-      '#'+MODAL_ID+' .ym-kpi strong{display:block;color:#fff;font-size:21px;line-height:1.2;margin-top:3px;font-variant-numeric:tabular-nums}',
-      '#'+MODAL_ID+' .ym-kpi small{display:block;color:#819ab0;font-size:9px;margin-top:2px}',
-      '#'+MODAL_ID+' .ym-map{border:1px solid #29445e;border-radius:14px;background:#0a1928;padding:12px;overflow:hidden}',
-      '#'+MODAL_ID+' .ym-main-row{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;align-items:stretch}',
-      '#'+MODAL_ID+' .ym-gate{display:flex;flex-direction:column;gap:9px;justify-content:center;border:1px solid #40546a;border-radius:10px;background:#102338;padding:10px;text-align:center}',
-      '#'+MODAL_ID+' .ym-building{font-weight:900;font-size:10px;letter-spacing:.07em;color:#d8e4f0;border-bottom:1px solid #3c5267;padding:3px 0 9px}',
-      '#'+MODAL_ID+' .ym-gate-label{font-size:9px;font-weight:900;border-radius:7px;padding:8px 4px}',
-      '#'+MODAL_ID+' .ym-entry{background:#143c32;color:#93e1c0;border:1px solid #28694f}',
-      '#'+MODAL_ID+' .ym-exit{background:#47282a;color:#ffb0aa;border:1px solid #884247}',
-      '#'+MODAL_ID+' .ym-sector{border:1px solid #3d5268;border-radius:11px;background:#0d2032;padding:10px;min-width:0}',
-      '#'+MODAL_ID+' .ym-sector-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px}',
-      '#'+MODAL_ID+' .ym-sector-title{margin:0;font-size:12px;font-weight:900;color:#f3f7fc;letter-spacing:.015em}',
-      '#'+MODAL_ID+' .ym-sector-note{color:#91a9bf;font-size:9px}',
-      '#'+MODAL_ID+' .ym-warehouse{border-radius:7px 7px 3px 3px;background:repeating-linear-gradient(135deg,#a17a30,#a17a30 8px,#b89143 8px,#b89143 16px);color:#172333;text-align:center;padding:7px;font-weight:950;font-size:10px;letter-spacing:.1em;margin:0 0 8px}',
-      '#'+MODAL_ID+' .ym-row-wrap{margin:7px 0}',
-      '#'+MODAL_ID+' .ym-row-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 5px;color:#9db4c8;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}',
-      '#'+MODAL_ID+' .ym-grid14{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;direction:rtl}',
-      '#'+MODAL_ID+' .ym-grid14 .ym-slot{direction:ltr}',
-      '#'+MODAL_ID+' .ym-slot{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;min-height:62px;padding:5px 3px;border:1px solid #4a637c;border-radius:6px;background:#142d43;text-align:center;overflow:hidden}',
-      '#'+MODAL_ID+' .ym-slot-label{position:absolute;top:3px;right:4px;font-size:8px;color:#9fb5c9;font-weight:900}',
-      '#'+MODAL_ID+' .ym-fleet{font-size:15px;color:#fff;font-weight:950;line-height:1.05;max-width:100%;overflow:hidden;text-overflow:ellipsis}',
-      '#'+MODAL_ID+' .ym-route{font-size:7px;color:#a7bacb;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '#'+MODAL_ID+' .ym-multi{font-size:7px;color:#ffc17c}',
-      '#'+MODAL_ID+' .ym-empty{background:#101f2d;border:1px dashed #40576e}',
-      '#'+MODAL_ID+' .ym-free{font-size:9px;font-weight:900;color:#647e94;letter-spacing:.04em}',
-      '#'+MODAL_ID+' .ym-priority{border-color:#b26a23;background:#372817}',
-      '#'+MODAL_ID+' .ym-priority .ym-fleet{color:#ffd29b}',
-      '#'+MODAL_ID+' .ym-critical{border-color:#b64c4c;background:#3b2028}',
-      '#'+MODAL_ID+' .ym-critical .ym-fleet{color:#ffb9b9}',
-      '#'+MODAL_ID+' .ym-callout{margin-top:8px;border-radius:7px;background:#14283b;padding:7px 9px;color:#9fb4c7;font-size:9px}',
-      '#'+MODAL_ID+' .ym-circulation{margin:10px 0;padding:12px;border:1px dashed #647b8f;border-radius:48% 44% 42% 36%/38% 44% 40% 46%;min-height:64px;display:flex;align-items:center;justify-content:center;text-align:center;background:rgba(40,69,91,.14);color:#a9c0d3;font-weight:900;font-size:11px;position:relative}',
-      '#'+MODAL_ID+' .ym-circulation:before{content:"";position:absolute;left:7%;right:7%;top:50%;border-top:2px dashed #7e98ad;opacity:.6}',
-      '#'+MODAL_ID+' .ym-circulation span{position:relative;background:#0a1928;padding:0 14px}',
-      '#'+MODAL_ID+' .ym-lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(250px,.8fr);gap:10px;align-items:stretch}',
-      '#'+MODAL_ID+' .ym-priority-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}',
-      '#'+MODAL_ID+' .ym-priority-grid .ym-slot{transform:skewX(-7deg);min-height:66px}',
-      '#'+MODAL_ID+' .ym-priority-grid .ym-slot>*{transform:skewX(7deg)}',
-      '#'+MODAL_ID+' .ym-van-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}',
-      '#'+MODAL_ID+' .ym-van-list .ym-slot{min-height:64px;background:#12313c;border-color:#367083}',
-      '#'+MODAL_ID+' .ym-van-list .ym-fleet{color:#a8e1ed}',
-      '#'+MODAL_ID+' .ym-queue-section{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}',
-      '#'+MODAL_ID+' .ym-queue-list{display:grid;gap:5px;max-height:170px;overflow:auto}',
-      '#'+MODAL_ID+' .ym-queue-item{display:grid;grid-template-columns:44px 65px minmax(0,1fr);gap:7px;align-items:center;border:1px solid #344a5e;background:#102337;border-radius:7px;padding:6px 8px;min-width:0}',
-      '#'+MODAL_ID+' .ym-queue-index{color:#f6b86b;font-size:9px;font-weight:900}',
-      '#'+MODAL_ID+' .ym-queue-item strong{font-size:11px;color:#fff;white-space:nowrap}',
-      '#'+MODAL_ID+' .ym-queue-item small{font-size:9px;color:#99aec1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '#'+MODAL_ID+' .ym-warning{border:1px solid #8e713a;background:#332b1c;color:#f3d59b;border-radius:8px;padding:9px 11px;margin:10px 0;font-size:10px}',
-      '#'+MODAL_ID+' .ym-empty-state{border:1px dashed #52697d;border-radius:9px;padding:12px;color:#9eb3c7;text-align:center;font-size:10px}',
-      '#'+MODAL_ID+' .ym-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#8199ae;font-size:9px;margin-top:10px}',
-      '#'+MODAL_ID+' .ym-launch{margin-left:7px;border:1px solid #d36f22!important;background:#4a2a16!important;color:#ffd2a8!important}',
-      '@media(max-width:1050px){#'+MODAL_ID+' .ym-grid14{grid-template-columns:repeat(7,minmax(0,1fr))}#'+MODAL_ID+' .ym-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}',
-      '@media(max-width:760px){#'+MODAL_ID+'{padding:9px}#'+MODAL_ID+' .ym-main-row{grid-template-columns:1fr}#'+MODAL_ID+' .ym-gate{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center}#'+MODAL_ID+' .ym-building{border:0;padding:0}#'+MODAL_ID+' .ym-lower{grid-template-columns:1fr}#'+MODAL_ID+' .ym-queue-section{grid-template-columns:1fr}#'+MODAL_ID+' .ym-grid14{grid-template-columns:repeat(7,minmax(0,1fr))}#'+MODAL_ID+' .ym-priority-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}',
-      '@media(max-width:420px){#'+MODAL_ID+' .ym-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#'+MODAL_ID+' .ym-grid14{grid-template-columns:repeat(4,minmax(0,1fr))}#'+MODAL_ID+' .ym-van-list{grid-template-columns:repeat(2,minmax(0,1fr))}}',
-      '@media print{body>*:not(#'+MODAL_ID+'){display:none!important}#'+MODAL_ID+'{position:static;display:block!important;background:#fff;color:#111;padding:0;overflow:visible}#'+MODAL_ID+' .ym-shell{max-width:none}#'+MODAL_ID+' .ym-header .ym-actions{display:none}#'+MODAL_ID+' .ym-map,#'+MODAL_ID+' .ym-sector,#'+MODAL_ID+' .ym-kpi{break-inside:avoid}#'+MODAL_ID+' .ym-fleet{color:#111}#'+MODAL_ID+' .ym-route,#'+MODAL_ID+' .ym-sector-note,#'+MODAL_ID+' .ym-slot-label{color:#333}#'+MODAL_ID+' .ym-circulation span{background:#fff}}'
+      '.dwy-board{width:100%;max-width:1600px;margin:0 auto;padding:4px 0 28px;color:#142638;box-sizing:border-box;font-family:Segoe UI,Arial,sans-serif}',
+      '.dwy-board *{box-sizing:border-box}',
+      '.dwy-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 16px}',
+      '.dwy-title{margin:0;color:#f2f6fb;font-size:27px;font-weight:850;letter-spacing:-.025em}',
+      '.dwy-subtitle{margin:5px 0 0;color:#9bb0c5;font-size:11px;line-height:1.5}',
+      '.dwy-header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.dwy-date{border:1px solid #29445e;border-radius:22px;padding:8px 12px;color:#c6d3df;background:#0c2032;font-size:10px;font-weight:750}',
+      '.dwy-button{border:1px solid #38536d;border-radius:9px;padding:9px 13px;background:#102a42;color:#eef5fb;font-size:10px;font-weight:800;cursor:pointer}',
+      '.dwy-button:hover{background:#183a57}',
+      '.dwy-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:0 0 12px}',
+      '.dwy-kpi{border:1px solid #26445e;border-radius:10px;background:#0b1e30;padding:10px 12px;min-width:0}',
+      '.dwy-kpi-label{display:block;color:#91a8bd;font-size:9px;text-transform:uppercase;font-weight:850;letter-spacing:.055em}',
+      '.dwy-kpi-value{display:block;color:#f6f9fc;font-size:22px;font-weight:900;line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums}',
+      '.dwy-kpi-note{display:block;color:#8299ae;font-size:9px;margin-top:3px}',
+      '.dwy-map-frame{border:1px solid #cbd6e1;border-radius:16px;background:#eaf0f6;padding:12px;box-shadow:0 10px 28px rgba(0,0,0,.12)}',
+      '.dwy-map-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 2px 10px;color:#25384b;font-size:10px;font-weight:900;letter-spacing:.055em}',
+      '.dwy-map-top span:last-child{font-weight:700;color:#6c7f92;letter-spacing:0}',
+      '.dwy-plan{display:grid;grid-template-columns:minmax(0,3.4fr) minmax(205px,.88fr);grid-template-areas:"main vans" "aisle vans" "priority vans" "gates gates";gap:10px;align-items:stretch}',
+      '.dwy-zone{border:1px solid #bcc9d6;border-radius:11px;background:#f9fbfd;padding:10px;min-width:0}',
+      '.dwy-zone-heading{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin:0 0 8px}',
+      '.dwy-zone-title{margin:0;color:#183047;font-size:12px;font-weight:950;letter-spacing:.015em}',
+      '.dwy-zone-sub{color:#6f8295;font-size:9px;font-weight:700}',
+      '.dwy-roof{grid-area:main;border-top:8px solid #e0b64d;background:linear-gradient(180deg,#fffdf6 0%,#f9fbfd 55%)}',
+      '.dwy-roof-tag{display:inline-flex;align-items:center;gap:6px;color:#77531a;background:#fff3ce;border:1px solid #e5c777;border-radius:6px;padding:5px 8px;font-size:9px;font-weight:900}',
+      '.dwy-bays{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;direction:rtl}',
+      '.dwy-bay{direction:ltr;min-width:0;border:1px solid #c9d4df;border-radius:6px;background:#e3eaf1;padding:3px;display:flex;flex-direction:column;gap:3px}',
+      '.dwy-bay-label{text-align:center;font-size:8px;font-weight:950;color:#52677c;padding:2px 0}',
+      '.dwy-bay-places{display:grid;grid-template-rows:1fr 1fr;gap:3px;min-height:104px}',
+      '.dwy-slot{position:relative;min-width:0;min-height:76px;border:1px dashed #a6b4c2;border-radius:5px;background:#fff;padding:5px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;overflow:hidden}',
+      '.dwy-slot-head{display:flex;justify-content:space-between;align-items:center;gap:2px;width:100%;min-width:0}',
+      '.dwy-slot-code{font-size:8px;color:#526a80;font-weight:950;white-space:nowrap}',
+      '.dwy-slot-state{font-size:6px;color:#92a0ae;font-weight:900;letter-spacing:.025em}',
+      '.dwy-empty-text{font-size:8px;color:#97a5b2;font-weight:750}',
+      '.dwy-fleet{font-size:15px;line-height:1;color:#fff;font-weight:950;font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden;text-overflow:ellipsis}',
+      '.dwy-route{font-size:7px;color:#ecf3f9;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dwy-extra{font-size:6px;color:#d4e1eb;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dwy-occupied{border-style:solid;border-color:#426985;background:#244963}',
+      '.dwy-occupied .dwy-slot-code{color:#d9e6f1}',
+      '.dwy-occupied .dwy-slot-state{color:#bad0e1}',
+      '.dwy-main.dwy-critical,.dwy-priority.dwy-critical{border-color:#ba8232;background:#62461d}',
+      '.dwy-van{border-color:#438194;background:#1d5664}',
+      '.dwy-matinal{font-size:6px;font-weight:950;padding:2px 4px;border-radius:9px;background:#174a39;color:#a8efc9;white-space:nowrap}',
+      '.dwy-matinal-2 .dwy-matinal{background:#705b16;color:#ffed9d}',
+      '.dwy-matinal-3 .dwy-matinal{background:#642d3a;color:#ffd0d8}',
+      '.dwy-critical-tag{font-size:6px;font-weight:950;color:#ffe2a3;background:#6b401c;border-radius:8px;padding:2px 4px}',
+      '.dwy-aisle{grid-area:aisle;min-height:95px;border:2px dashed #8fa2b5;border-radius:12px;background:repeating-linear-gradient(135deg,#e5ebf1,#e5ebf1 12px,#edf2f6 12px,#edf2f6 24px);display:flex;align-items:center;justify-content:center;gap:18px;padding:10px;text-align:center;color:#526a80}',
+      '.dwy-aisle-arrows{font-size:24px;letter-spacing:7px;color:#869cad;white-space:nowrap}',
+      '.dwy-aisle-label strong{display:block;font-size:13px;color:#304a61;font-weight:950;letter-spacing:.04em}',
+      '.dwy-aisle-label small{display:block;font-size:9px;color:#71869a;margin-top:3px}',
+      '.dwy-priority-zone{grid-area:priority;border-left:7px solid #e0b64d;background:#fffdf8}',
+      '.dwy-priority-slots{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}',
+      '.dwy-priority-slots .dwy-slot{min-height:88px;transform:skewX(-4deg);background:#fbf4e7;border-color:#cda55e}',
+      '.dwy-priority-slots .dwy-slot>*{transform:skewX(4deg)}',
+      '.dwy-priority-slots .dwy-occupied{background:#5b411c;border-color:#cda55e}',
+      '.dwy-priority-slots .dwy-empty{background:#fffdf9}',
+      '.dwy-priority-slots .dwy-fleet{color:#fff}',
+      '.dwy-building-tag{display:inline-flex;align-items:center;gap:6px;background:#e9edf2;color:#53677a;border:1px solid #c6d0da;border-radius:6px;padding:5px 8px;font-size:8px;font-weight:900;margin:0 0 7px}',
+      '.dwy-vans{grid-area:vans;border:2px dashed #55a8b9;background:#edf8fa;display:flex;flex-direction:column;min-height:100%;}',
+      '.dwy-van-title{color:#1a5868}',
+      '.dwy-vans-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-content:start}',
+      '.dwy-vans-grid .dwy-slot{min-height:82px}',
+      '.dwy-vans-note{font-size:8px;color:#648491;line-height:1.45;margin-top:auto;padding-top:10px}',
+      '.dwy-gates{grid-area:gates;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:#dfe7ee;color:#53687c}',
+      '.dwy-gate{display:inline-flex;align-items:center;gap:7px;border-radius:7px;padding:7px 15px;color:#fff;font-size:10px;font-weight:950;letter-spacing:.04em}',
+      '.dwy-entry{background:#1c7651}.dwy-exit{background:#a33d3d}',
+      '.dwy-gates-note{font-size:8px;font-weight:800}',
+      '.dwy-support{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}',
+      '.dwy-support-zone{border:1px solid #c6d2de;border-radius:10px;padding:10px;background:#f8fafc;min-width:0}',
+      '.dwy-support-list{display:grid;gap:5px;max-height:180px;overflow:auto}',
+      '.dwy-support-card{display:grid;grid-template-columns:46px 65px minmax(0,1fr);gap:7px;align-items:center;border:1px solid #ccd7e1;border-radius:7px;background:#fff;padding:7px 8px;min-width:0}',
+      '.dwy-support-index{font-size:8px;font-weight:950;color:#94601e}',
+      '.dwy-support-card strong{font-size:10px;color:#1b354b;white-space:nowrap}',
+      '.dwy-support-card span:last-child{font-size:8px;color:#6e8295;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.dwy-no-items{padding:13px;border:1px dashed #c0ccd7;border-radius:7px;color:#8c9aa8;font-size:9px;text-align:center;background:#fff}',
+      '.dwy-warning{border:1px solid #dfbd73;border-radius:8px;background:#fff6df;color:#77551d;padding:9px 11px;font-size:9px;line-height:1.5;margin:10px 0 0}',
+      '.dwy-legend{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:10px 2px 0;color:#607589;font-size:8px;font-weight:800}',
+      '.dwy-legend-item{display:inline-flex;align-items:center;gap:5px}',
+      '.dwy-swatch{display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid #9eacb9;background:#fff}',
+      '.dwy-swatch.occupied{background:#244963;border-color:#426985}.dwy-swatch.priority{background:#62461d;border-color:#ba8232}.dwy-swatch.van{background:#1d5664;border-color:#438194}',
+      '.dwy-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:9px 2px 0;color:#8a9caf;font-size:8px}',
+      '.dwy-empty-data{display:block;margin:10px 0 0;border:1px solid #d8bf7f;border-radius:8px;background:#fff7e2;color:#785c22;padding:10px 12px;font-size:9px;line-height:1.5}',
+      '@media(max-width:1200px){.dwy-bays{grid-template-columns:repeat(7,minmax(0,1fr))}.dwy-plan{grid-template-columns:minmax(0,2.6fr) minmax(180px,.9fr)}.dwy-priority-slots{grid-template-columns:repeat(6,minmax(0,1fr))}}',
+      '@media(max-width:820px){.dwy-plan{grid-template-columns:1fr;grid-template-areas:"main" "aisle" "priority" "vans" "gates"}.dwy-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.dwy-vans{min-height:170px}.dwy-bay-places{min-height:98px}}',
+      '@media(max-width:520px){.dwy-board{padding:0 0 18px}.dwy-title{font-size:22px}.dwy-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.dwy-map-frame{padding:7px}.dwy-bays{grid-template-columns:repeat(4,minmax(0,1fr))}.dwy-priority-slots{grid-template-columns:repeat(4,minmax(0,1fr))}.dwy-support{grid-template-columns:1fr}.dwy-aisle{gap:6px;min-height:75px}.dwy-aisle-arrows{font-size:16px;letter-spacing:2px}.dwy-slot{min-height:75px}.dwy-support-card{grid-template-columns:40px 55px minmax(0,1fr)}}',
+      '@media print{body *{visibility:hidden!important}.dwy-board,.dwy-board *{visibility:visible!important}.dwy-board{position:absolute;left:0;top:0;width:100%;padding:0;color:#111}.dwy-title{color:#111}.dwy-subtitle,.dwy-footer,.dwy-zone-sub,.dwy-route,.dwy-extra{color:#333!important}.dwy-header-right .dwy-button{display:none!important}.dwy-map-frame{box-shadow:none;border:1px solid #bbb}.dwy-plan{grid-template-columns:minmax(0,3.4fr) minmax(180px,.88fr)}.dwy-bays{grid-template-columns:repeat(14,minmax(0,1fr))}.dwy-priority-slots{grid-template-columns:repeat(11,minmax(0,1fr))}}'
     ].join('\n');
     document.head.appendChild(style);
   }
 
-  function ensureModal() {
-    let modal = document.getElementById(MODAL_ID);
-    if (modal) return modal;
-    modal = document.createElement('section');
-    modal.id = MODAL_ID;
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-label', 'Pátio e posições dos veículos');
-    modal.innerHTML =
-      '<div class="ym-shell">' +
-        '<header class="ym-header">' +
-          '<div><h2 class="ym-title">PÁTIO / POSIÇÕES</h2><p class="ym-subtitle" id="ymOperationDate">Distribuição automática a partir da Matriz de Priorização.</p></div>' +
-          '<div class="ym-actions"><button type="button" class="ym-btn" id="ymRefresh">Atualizar distribuição</button><button type="button" class="ym-btn" id="ymPrint">Imprimir croqui</button><button type="button" class="ym-btn close" id="ymClose">Fechar ×</button></div>' +
-        '</header>' +
-        '<div class="ym-summary" id="ymSummary"></div>' +
-        '<div class="ym-map" id="ymMap"></div>' +
-        '<div class="ym-footer"><span>Fonte: ordem vigente do motor de Priorização / PCD. Uma frota ocupa apenas uma posição, mesmo quando possui mais de uma rota.</span><span>Posições lógicas; croqui não está em escala.</span></div>' +
-      '</div>';
-    document.body.appendChild(modal);
-    modal.querySelector('#ymClose').addEventListener('click', close);
-    modal.querySelector('#ymRefresh').addEventListener('click', render);
-    modal.querySelector('#ymPrint').addEventListener('click', function () { window.print(); });
-    modal.addEventListener('click', function (event) {
-      if (event.target === modal) close();
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && modal.classList.contains('is-open')) close();
-    });
-    return modal;
+  function boardMarkup() {
+    return '<main id="' + ROOT_ID + '" class="dwy-board">' +
+      '<header class="dwy-header">' +
+        '<div><h1 class="dwy-title">Pátio / Posições</h1>' +
+        '<p class="dwy-subtitle">Croqui operacional do pátio real • prédio à esquerda, galpão amarelo ao fundo e corredor central de manobra.</p></div>' +
+        '<div class="dwy-header-right"><span class="dwy-date" id="dwyOperationDate">Operação: —</span>' +
+        '<button class="dwy-button" type="button" id="dwyRefresh">Atualizar ocupação</button>' +
+        '<button class="dwy-button" type="button" id="dwyPrint">Imprimir pátio</button></div>' +
+      '</header>' +
+      '<section class="dwy-kpis" id="dwyKpis"></section>' +
+      '<section class="dwy-map-frame">' +
+        '<div class="dwy-map-top"><span>CROQUI DO PÁTIO • VISTA SUPERIOR</span><span>Composição baseada nas fotos reais e no croqui aprovado • sem escala métrica</span></div>' +
+        '<div class="dwy-plan">' +
+          '<section class="dwy-zone dwy-roof">' +
+            '<div class="dwy-zone-heading"><div><span class="dwy-roof-tag">GALPÃO AMARELO • SETOR COBERTO</span><h2 class="dwy-zone-title" style="margin-top:6px">CAMINHÕES • 28 POSIÇÕES</h2></div>' +
+            '<span class="dwy-zone-sub">14 baias • 2 caminhões por baia</span></div>' +
+            '<div class="dwy-bays" id="dwyBays"></div>' +
+          '</section>' +
+          '<aside class="dwy-zone dwy-vans">' +
+            '<div class="dwy-zone-heading"><div><h2 class="dwy-zone-title dwy-van-title">SETOR DE VANS</h2><span class="dwy-zone-sub">Lateral direita do pátio</span></div></div>' +
+            '<div class="dwy-vans-grid" id="dwyVans"></div>' +
+            '<p class="dwy-vans-note">Área dedicada indicada no croqui. A capacidade física do setor de vans não foi presumida; a lista mostra somente veículos identificados na operação.</p>' +
+          '</aside>' +
+          '<div class="dwy-aisle"><span class="dwy-aisle-arrows">← ⇄ →</span><span class="dwy-aisle-label"><strong>PÁTIO OPERACIONAL</strong><small>Corredor central livre para circulação e manobra</small></span><span class="dwy-aisle-arrows">← ⇄ →</span></div>' +
+          '<section class="dwy-zone dwy-priority-zone">' +
+            '<div class="dwy-building-tag">PRÉDIO / GRADIL • FAIXA LATERAL</div>' +
+            '<div class="dwy-zone-heading"><h2 class="dwy-zone-title">CAMINHÕES • 11 POSIÇÕES PRIORITÁRIAS</h2><span class="dwy-zone-sub">Preenchimento pela ordem oficial de saída</span></div>' +
+            '<div class="dwy-priority-slots" id="dwyPrioritySlots"></div>' +
+          '</section>' +
+          '<div class="dwy-gates"><span class="dwy-gates-note">FRENTE DO PÁTIO / ACESSO</span><span class="dwy-gate dwy-entry">ENTRADA</span><span class="dwy-gate dwy-exit">SAÍDA</span><span class="dwy-gates-note">Manter faixa de segurança e passagem livres</span></div>' +
+        '</div>' +
+        '<div class="dwy-legend">' +
+          '<span class="dwy-legend-item"><i class="dwy-swatch"></i> Livre</span>' +
+          '<span class="dwy-legend-item"><i class="dwy-swatch occupied"></i> Ocupada</span>' +
+          '<span class="dwy-legend-item"><i class="dwy-swatch priority"></i> Prioridade / crítica</span>' +
+          '<span class="dwy-legend-item"><i class="dwy-swatch van"></i> Van</span>' +
+          '<span class="dwy-legend-item">1º MATINAL</span><span class="dwy-legend-item">2º MATINAL</span><span class="dwy-legend-item">DEMAIS</span>' +
+        '</div>' +
+      '</section>' +
+      '<div class="dwy-support" id="dwySupport"></div>' +
+      '<div class="dwy-footer"><span id="dwySource">Fonte: Matriz / PCD e motor oficial de Priorização.</span><span>O módulo apenas posiciona visualmente os veículos; não altera pontuações nem dados de origem.</span></div>' +
+      '<div class="dwy-empty-data" id="dwyEmptyData" hidden></div>' +
+      '<div class="dwy-warning" id="dwyWarnings" hidden></div>' +
+    '</main>';
   }
 
-  function emptyQueue(message) {
-    return '<div class="ym-empty-state">' + escapeHtml(message) + '</div>';
+  function findLegacyView() {
+    const views = Array.from(document.querySelectorAll('.view'));
+    for (const view of views) {
+      if (view.querySelector('#' + ROOT_ID)) return view;
+      const text = norm(view.innerText || view.textContent);
+      if (text.includes('posicao de carros') ||
+          (text.includes('faixa a') && text.includes('prioridade de saida') && text.includes('faixa b'))) {
+        return view;
+      }
+    }
+    return null;
   }
 
-  function render() {
-    const modal = ensureModal();
-    const data = getVehicles();
-    const trucksPriority = data.trucks.slice(0, TRUCK_PRIORITY_CAPACITY);
-    const mainTrucks = data.trucks.slice(TRUCK_PRIORITY_CAPACITY, TOTAL_TRUCK_CAPACITY);
-    const front = mainTrucks.slice(0, MAIN_COLUMNS);
-    const back = mainTrucks.slice(MAIN_COLUMNS, MAIN_CAPACITY);
+  function attachBoard(view) {
+    if (!view || view.querySelector('#' + ROOT_ID)) return;
+    installStyles();
+    view.innerHTML = boardMarkup();
+    view.classList.add('dwy-yard-active-view');
+    const refresh = view.querySelector('#dwyRefresh');
+    const print = view.querySelector('#dwyPrint');
+    if (refresh) refresh.addEventListener('click', renderBoard);
+    if (print) print.addEventListener('click', () => window.print());
+    renderBoard();
+  }
+
+  function renderBoard() {
+    const root = document.getElementById(ROOT_ID);
+    if (!root) return { sourceCount:0, trucks:0, vans:0 };
+    const data = vehicleData();
+    const priority = data.trucks.slice(0, PRIORITY_CAPACITY);
+    const main = data.trucks.slice(PRIORITY_CAPACITY, TOTAL_TRUCK_CAPACITY);
     const overflow = data.trucks.slice(TOTAL_TRUCK_CAPACITY);
+
     const context = window.__DWS_PCD_HISTORY_CONTEXT__ || {};
-    const operationDate = clean(context.operationDate) || localDateISO();
-    const dateLabel = displayDate(operationDate);
-    const summary = modal.querySelector('#ymSummary');
-    const map = modal.querySelector('#ymMap');
-    const date = modal.querySelector('#ymOperationDate');
+    const operationDate = clean(context.operationDate) || '';
+    const date = root.querySelector('#dwyOperationDate');
+    date.textContent = 'Operação: ' + (operationDate ? dateLabel(operationDate) : 'aguardando data do PCD');
 
-    date.textContent = 'Operação ' + dateLabel + ' • ' + data.sourceCount + ' registros de rota recebidos da priorização.';
-    summary.innerHTML =
-      '<div class="ym-kpi"><span>Caminhões identificados</span><strong>' + data.trucks.length + '</strong><small>Veículos únicos por frota/placa</small></div>' +
-      '<div class="ym-kpi"><span>11 posições prioritárias</span><strong>' + trucksPriority.length + '/11</strong><small>Primeira alocação</small></div>' +
-      '<div class="ym-kpi"><span>Setor principal</span><strong>' + Math.min(mainTrucks.length, MAIN_CAPACITY) + '/28</strong><small>14 na frente + 14 atrás</small></div>' +
-      '<div class="ym-kpi"><span>Vans</span><strong>' + data.vans.length + '</strong><small>Setor dedicado</small></div>' +
-      '<div class="ym-kpi"><span>Sem posição mapeada</span><strong>' + (overflow.length + data.unidentified.length) + '</strong><small>Excedentes ou sem frota</small></div>';
+    const kpis = root.querySelector('#dwyKpis');
+    kpis.innerHTML =
+      '<article class="dwy-kpi"><span class="dwy-kpi-label">Caminhões identificados</span><strong class="dwy-kpi-value">' + data.trucks.length + '</strong><small class="dwy-kpi-note">Frotas únicas</small></article>' +
+      '<article class="dwy-kpi"><span class="dwy-kpi-label">Prioritárias</span><strong class="dwy-kpi-value">' + priority.length + '/11</strong><small class="dwy-kpi-note">Faixa junto ao prédio</small></article>' +
+      '<article class="dwy-kpi"><span class="dwy-kpi-label">Galpão amarelo</span><strong class="dwy-kpi-value">' + Math.min(main.length, MAIN_CAPACITY) + '/28</strong><small class="dwy-kpi-note">14 baias em dupla profundidade</small></article>' +
+      '<article class="dwy-kpi"><span class="dwy-kpi-label">Vans</span><strong class="dwy-kpi-value">' + data.vans.length + '</strong><small class="dwy-kpi-note">Setor lateral dedicado</small></article>' +
+      '<article class="dwy-kpi"><span class="dwy-kpi-label">Pendências</span><strong class="dwy-kpi-value">' + (overflow.length + data.unidentified.length) + '</strong><small class="dwy-kpi-note">Excedente ou sem identificação</small></article>';
 
-    const prioritySlots = Array.from({length:TRUCK_PRIORITY_CAPACITY}, (_, index) =>
-      vehicleTile(trucksPriority[index], 'P' + String(index + 1).padStart(2, '0'), 'ym-priority')
+    const prioritySlots = Array.from({length:PRIORITY_CAPACITY}, (_, i) =>
+      vehicleCard(priority[i], 'PRIORIDADE ' + String(i + 1).padStart(2, '0'), 'priority', false)
     ).join('');
-    const frontSlots = Array.from({length:MAIN_COLUMNS}, (_, index) =>
-      vehicleTile(front[index], 'F' + String(index + 1).padStart(2, '0'), '')
-    ).join('');
-    const backSlots = Array.from({length:MAIN_COLUMNS}, (_, index) =>
-      vehicleTile(back[index], 'T' + String(index + 1).padStart(2, '0'), '')
-    ).join('');
-    const vanSlots = data.vans.length
-      ? data.vans.map((item, index) => vehicleTile(item, 'V' + String(index + 1).padStart(2, '0'), '')).join('')
-      : emptyQueue('Nenhuma van identificada na priorização atual. O setor permanece reservado.');
-    const directQueue = data.directs.length
-      ? data.directs.map((item, index) => queueTile(item, index, 'D')).join('')
-      : emptyQueue('Nenhuma direta nesta operação.');
-    const retiraQueue = data.retiras.length
-      ? data.retiras.map((item, index) => queueTile(item, index, 'R')).join('')
-      : emptyQueue('Nenhuma retira nesta operação.');
-    const overflowQueue = overflow.length
-      ? overflow.map((item, index) => queueTile(item, index, 'E')).join('')
+    root.querySelector('#dwyPrioritySlots').innerHTML = prioritySlots;
+
+    const bays = Array.from({length:DOUBLE_BAYS}, (_, i) => {
+      const front = main[i * 2];
+      const back = main[i * 2 + 1];
+      const number = String(i + 1).padStart(2, '0');
+      return '<article class="dwy-bay"><div class="dwy-bay-label">BAIA ' + number + '</div>' +
+        '<div class="dwy-bay-places">' +
+          vehicleCard(front, number + ' • FRENTE', 'main', true) +
+          vehicleCard(back, number + ' • FUNDO', 'main', true) +
+        '</div></article>';
+    }).join('');
+    root.querySelector('#dwyBays').innerHTML = bays;
+
+    root.querySelector('#dwyVans').innerHTML = data.vans.length
+      ? data.vans.map((item, i) => vehicleCard(item, 'VAN ' + String(i + 1).padStart(2, '0'), 'van', false)).join('')
+      : '<div class="dwy-no-items" style="grid-column:1/-1">Nenhuma van identificada nesta operação.</div>';
+
+    const support = root.querySelector('#dwySupport');
+    const directList = data.directs.length
+      ? data.directs.map((item, i) => supportCard(item, i, 'D')).join('')
+      : '<div class="dwy-no-items">Nenhuma direta identificada.</div>';
+    const retiraList = data.retiras.length
+      ? data.retiras.map((item, i) => supportCard(item, i, 'R')).join('')
+      : '<div class="dwy-no-items">Nenhuma retira identificada.</div>';
+    const overflowList = overflow.length
+      ? overflow.map((item, i) => supportCard(item, i, 'E')).join('')
       : '';
-    const unidentifiedQueue = data.unidentified.length
-      ? data.unidentified.map((row, index) => queueTile({
-          row:row, routes:[clean(row.route || row.routeName)].filter(Boolean)
-        }, index, 'N')).join('')
+    const unidentifiedList = data.unidentified.length
+      ? data.unidentified.map((row, i) => supportCard({row:row,routes:[clean(row.route || row.routeName)]}, i, 'N')).join('')
       : '';
+    support.innerHTML =
+      '<section class="dwy-support-zone"><div class="dwy-zone-heading"><h3 class="dwy-zone-title">DIRETAS • FILA DE APOIO</h3><span class="dwy-zone-sub">' + data.directs.length + ' veículo(s)</span></div><div class="dwy-support-list">' + directList + '</div></section>' +
+      '<section class="dwy-support-zone"><div class="dwy-zone-heading"><h3 class="dwy-zone-title">RETIRAS • FILA DE APOIO</h3><span class="dwy-zone-sub">' + data.retiras.length + ' veículo(s)</span></div><div class="dwy-support-list">' + retiraList + '</div></section>' +
+      ((overflowList || unidentifiedList) ?
+        '<section class="dwy-support-zone" style="grid-column:1/-1"><div class="dwy-zone-heading"><h3 class="dwy-zone-title">PENDÊNCIAS DE POSICIONAMENTO</h3><span class="dwy-zone-sub">Não alocados nas vagas desenhadas</span></div><div class="dwy-support-list">' + overflowList + unidentifiedList + '</div></section>' : '');
 
+    const source = clean(window.__DWS_PRIORITY_SOURCE__) || 'Matriz / PCD e motor de Priorização';
+    root.querySelector('#dwySource').textContent = 'Fonte: ' + source + ' • ' + data.sourceCount + ' registros de rota.';
+    const empty = root.querySelector('#dwyEmptyData');
+    empty.hidden = !!data.sourceCount;
+    empty.textContent = 'Nenhum dado de PCD / Priorização está carregado. O croqui mostra as posições físicas, mas não preenche veículos fictícios. Carregue e processe o PCD para ocupar as vagas.';
     const warnings = [];
-    if (!data.sourceCount) warnings.push('Nenhuma matriz PCD/priorização está carregada. O desenho aparece vazio até o processamento dos arquivos da operação.');
-    if (overflow.length) warnings.push(overflow.length + ' caminhão(ões) excedem a capacidade mapeada de 39 posições (11 prioritárias + 28 principais).');
-    if (data.unidentified.length) warnings.push(data.unidentified.length + ' rota(s) sem frota/placa identificável não foram colocadas em uma vaga.');
-    const warningHtml = warnings.length
-      ? '<div class="ym-warning">' + warnings.map(escapeHtml).join('<br>') + '</div>' : '';
-
-    map.innerHTML =
-      '<div class="ym-main-row">' +
-        '<aside class="ym-gate"><div class="ym-building">PRÉDIO / ACESSO</div><div class="ym-gate-label ym-entry">← ENTRADA</div><div class="ym-gate-label ym-exit">← SAÍDA</div><span class="ym-sector-note">Lado esquerdo do pátio</span></aside>' +
-        '<section class="ym-sector">' +
-          '<div class="ym-warehouse">GALPÃO / COBERTURA</div>' +
-          '<div class="ym-sector-head"><h3 class="ym-sector-title">CAMINHÕES • SETOR PRINCIPAL • 28 VAGAS</h3><span class="ym-sector-note">14 posições × 2 caminhões • direita → esquerda</span></div>' +
-          '<div class="ym-row-wrap"><div class="ym-row-heading"><span>Fila de trás</span><span>01 à direita • 14 à esquerda</span></div><div class="ym-grid14">' + backSlots + '</div></div>' +
-          '<div class="ym-row-wrap"><div class="ym-row-heading"><span>Fila da frente</span><span>01 à direita • 14 à esquerda</span></div><div class="ym-grid14">' + frontSlots + '</div></div>' +
-          '<div class="ym-callout">A fila da frente e a fila de trás são tratadas como posições independentes, conforme a confirmação operacional. A primeira fila recebe os próximos caminhões após o setor prioritário.</div>' +
-        '</section>' +
-      '</div>' +
-      '<div class="ym-circulation"><span>ÁREA CENTRAL DE CIRCULAÇÃO E MANOBRA • ACESSO AO SETOR DE CAMINHÕES</span></div>' +
-      '<div class="ym-lower">' +
-        '<section class="ym-sector">' +
-          '<div class="ym-sector-head"><h3 class="ym-sector-title">CAMINHÕES • 11 POSIÇÕES PRIORITÁRIAS</h3><span class="ym-sector-note">Ocupadas primeiro pelos maiores prioritários</span></div>' +
-          '<div class="ym-priority-grid">' + prioritySlots + '</div>' +
-          '<div class="ym-callout">P01 recebe o caminhão de maior prioridade; a sequência segue até P11. Depois, a distribuição continua na fila da frente do setor de 28 vagas.</div>' +
-        '</section>' +
-        '<section class="ym-sector">' +
-          '<div class="ym-sector-head"><h3 class="ym-sector-title">SETOR DE VANS</h3><span class="ym-sector-note">Área dedicada • posições lógicas</span></div>' +
-          '<div class="ym-van-list">' + vanSlots + '</div>' +
-          '<div class="ym-callout">As vans não ocupam as vagas de caminhões. A numeração V01, V02… identifica a ordem na lista; a quantidade física de vagas ainda não foi cadastrada.</div>' +
-        '</section>' +
-      '</div>' +
-      '<div class="ym-queue-section">' +
-        '<section class="ym-sector"><div class="ym-sector-head"><h3 class="ym-sector-title">DIRETAS • FILA SEPARADA</h3><span class="ym-sector-note">' + data.directs.length + ' veículo(s)</span></div><div class="ym-queue-list">' + directQueue + '</div></section>' +
-        '<section class="ym-sector"><div class="ym-sector-head"><h3 class="ym-sector-title">RETIRAS • FILA SEPARADA</h3><span class="ym-sector-note">' + data.retiras.length + ' veículo(s)</span></div><div class="ym-queue-list">' + retiraQueue + '</div></section>' +
-      '</div>' +
-      '<div class="ym-callout" style="margin-top:10px">Diretas e retiras aparecem em filas de apoio para não serem perdidas na priorização. Como ainda não foi mapeado um setor físico próprio para elas, o módulo não inventa vagas nem as mistura com caminhões ou vans.</div>' +
-      (overflowQueue || unidentifiedQueue ? '<section class="ym-sector" style="margin-top:10px"><div class="ym-sector-head"><h3 class="ym-sector-title">PENDÊNCIAS DE POSICIONAMENTO</h3><span class="ym-sector-note">Não alocados automaticamente</span></div><div class="ym-queue-list">' + overflowQueue + unidentifiedQueue + '</div></section>' : '') +
-      warningHtml;
-
-    modal.dataset.operationDate = operationDate;
-    modal.dataset.truckCount = String(data.trucks.length);
-    return data;
+    if (overflow.length) warnings.push(overflow.length + ' caminhão(ões) excedem as 39 posições físicas mapeadas (11 prioritárias + 28 sob o galpão).');
+    if (data.unidentified.length) warnings.push(data.unidentified.length + ' registro(s) sem frota/placa não foram alocados automaticamente.');
+    const warning = root.querySelector('#dwyWarnings');
+    warning.hidden = !warnings.length;
+    warning.textContent = warnings.join(' ');
+    root.dataset.operationDate = operationDate;
+    root.dataset.truckCount = String(data.trucks.length);
+    return {sourceCount:data.sourceCount,trucks:data.trucks.length,vans:data.vans.length};
   }
 
-  function open() {
-    const modal = ensureModal();
-    render();
-    modal.classList.add('is-open');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function close() {
-    const modal = document.getElementById(MODAL_ID);
-    if (modal) modal.classList.remove('is-open');
-    document.body.style.overflow = '';
-  }
-
-  function ensureButton() {
-    if (document.getElementById(BUTTON_ID)) return true;
-    const actions = document.getElementById('priorityActions');
-    const heading = document.querySelector('#priority .sectiontitle');
-    const host = actions || heading;
-    if (!host) return false;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = BUTTON_ID;
-    button.className = 'ym-btn ym-launch';
-    button.textContent = 'Pátio / Posições';
-    button.addEventListener('click', open);
-    if (actions) actions.appendChild(button);
-    else host.appendChild(button);
-    return true;
+  function scheduleMount() {
+    if (window.__DWS_YARD_MOUNT_PENDING__) return;
+    window.__DWS_YARD_MOUNT_PENDING__ = true;
+    window.requestAnimationFrame(function () {
+      window.__DWS_YARD_MOUNT_PENDING__ = false;
+      const root = document.getElementById(ROOT_ID);
+      if (root) {
+        renderBoard();
+        return;
+      }
+      const view = findLegacyView();
+      if (view) attachBoard(view);
+    });
   }
 
   function hookPriorityRefresh() {
     const original = window.renderPriority;
-    if (typeof original !== 'function' || original.__yardPositionsHook) return;
+    if (typeof original !== 'function' || original.__dwyV3Hook) return;
     const wrapped = function () {
       const result = original.apply(this, arguments);
-      const modal = document.getElementById(MODAL_ID);
-      if (modal && modal.classList.contains('is-open')) render();
+      const root = document.getElementById(ROOT_ID);
+      if (root) renderBoard();
       return result;
     };
-    wrapped.__yardPositionsHook = true;
+    wrapped.__dwyV3Hook = true;
     window.renderPriority = wrapped;
   }
 
-  function bindYardNavigation() {
-    if (window.__DWS_YARD_NAV_BOUND__) return;
-    window.__DWS_YARD_NAV_BOUND__ = true;
-
-    // O menu lateral ainda possui uma tela legada estática. Intercepta o clique
-    // no item exato e abre o croqui dinâmico, sem executar a navegação antiga.
-    window.addEventListener('click', function (event) {
+  function bindNavigation() {
+    document.addEventListener('click', function (event) {
       let node = event.target;
       if (node && node.nodeType !== 1) node = node.parentElement;
-
       for (let depth = 0; node && depth < 8; depth += 1, node = node.parentElement) {
-        const label = clean(node.innerText || node.textContent)
-          .replace(/\s+/g, ' ')
-          .trim()
-          .toLocaleLowerCase('pt-BR');
-
-        if (label !== 'pátio / posições') continue;
-        if (node.closest && (node.closest('#' + MODAL_ID) || node.closest('#' + BUTTON_ID))) return;
-
-        event.preventDefault();
-        event.stopPropagation();
-        if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
-        open();
-        return;
-      }
-    }, true);
-  }
-
-  function bindLegacyViewRedirect() {
-    let wasLegacyViewVisible = false;
-
-    function isVisibleElement(element) {
-      if (!element || !element.getClientRects || !element.getClientRects().length) return false;
-      let current = element;
-      while (current && current !== document.documentElement) {
-        const style = window.getComputedStyle(current);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-        current = current.parentElement;
-      }
-      return true;
-    }
-
-    function syncLegacyView() {
-      const candidates = document.querySelectorAll('h1,h2,h3,h4,div,span,p,strong');
-      let visible = false;
-      for (const element of candidates) {
-        const label = clean(element.textContent).toLocaleLowerCase('pt-BR');
-        if (label !== 'posição de carros' && label !== 'posicao de carros') continue;
-        if (isVisibleElement(element)) {
-          visible = true;
-          break;
+        if (norm(node.innerText || node.textContent) === 'patio / posicoes') {
+          scheduleMount();
+          return;
         }
       }
-
-      if (visible && !wasLegacyViewVisible) {
-        open();
-      }
-      wasLegacyViewVisible = visible;
-    }
-
-    syncLegacyView();
-    const observer = new MutationObserver(syncLegacyView);
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      characterData: true
     });
   }
 
   function boot() {
     installStyles();
-    ensureModal();
-    ensureButton();
-    bindYardNavigation();
-    bindLegacyViewRedirect();
+    scheduleMount();
+    bindNavigation();
     hookPriorityRefresh();
     const observer = new MutationObserver(function () {
-      ensureButton();
+      scheduleMount();
       hookPriorityRefresh();
     });
-    observer.observe(document.documentElement, {childList:true, subtree:true});
+    observer.observe(document.documentElement, {
+      childList:true, subtree:true, attributes:true, characterData:true
+    });
     window.__DWS_YARD_POSITIONS__ = {
-      open:open,
-      close:close,
-      render:render,
-      getCapacity:function () { return {priority:TRUCK_PRIORITY_CAPACITY, main:MAIN_CAPACITY, total:TOTAL_TRUCK_CAPACITY}; }
+      render:renderBoard,
+      mount:scheduleMount,
+      getCapacity:function () {
+        return {priority:PRIORITY_CAPACITY, main:MAIN_CAPACITY, total:TOTAL_TRUCK_CAPACITY, doubleBays:DOUBLE_BAYS};
+      }
     };
   }
 

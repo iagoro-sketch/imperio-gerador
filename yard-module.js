@@ -408,10 +408,39 @@
     window.renderPriority = wrapped;
   }
 
+  function bindYardNavigation() {
+    if (window.__DWS_YARD_NAV_BOUND__) return;
+    window.__DWS_YARD_NAV_BOUND__ = true;
+
+    // O menu lateral ainda possui uma tela legada estática. Intercepta o clique
+    // no item exato e abre o croqui dinâmico, sem executar a navegação antiga.
+    window.addEventListener('click', function (event) {
+      let node = event.target;
+      if (node && node.nodeType !== 1) node = node.parentElement;
+
+      for (let depth = 0; node && depth < 8; depth += 1, node = node.parentElement) {
+        const label = clean(node.innerText || node.textContent)
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toLocaleLowerCase('pt-BR');
+
+        if (label !== 'pátio / posições') continue;
+        if (node.closest && (node.closest('#' + MODAL_ID) || node.closest('#' + BUTTON_ID))) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+        open();
+        return;
+      }
+    }, true);
+  }
+
   function boot() {
     installStyles();
     ensureModal();
     ensureButton();
+    bindYardNavigation();
     hookPriorityRefresh();
     const observer = new MutationObserver(function () {
       ensureButton();

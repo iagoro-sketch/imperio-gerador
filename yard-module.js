@@ -436,11 +436,54 @@
     }, true);
   }
 
+  function bindLegacyViewRedirect() {
+    let wasLegacyViewVisible = false;
+
+    function isVisibleElement(element) {
+      if (!element || !element.getClientRects || !element.getClientRects().length) return false;
+      let current = element;
+      while (current && current !== document.documentElement) {
+        const style = window.getComputedStyle(current);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        current = current.parentElement;
+      }
+      return true;
+    }
+
+    function syncLegacyView() {
+      const candidates = document.querySelectorAll('h1,h2,h3,h4,div,span,p,strong');
+      let visible = false;
+      for (const element of candidates) {
+        const label = clean(element.textContent).toLocaleLowerCase('pt-BR');
+        if (label !== 'posição de carros' && label !== 'posicao de carros') continue;
+        if (isVisibleElement(element)) {
+          visible = true;
+          break;
+        }
+      }
+
+      if (visible && !wasLegacyViewVisible) {
+        open();
+      }
+      wasLegacyViewVisible = visible;
+    }
+
+    syncLegacyView();
+    const observer = new MutationObserver(syncLegacyView);
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true
+    });
+  }
+
   function boot() {
     installStyles();
     ensureModal();
     ensureButton();
     bindYardNavigation();
+    bindLegacyViewRedirect();
     hookPriorityRefresh();
     const observer = new MutationObserver(function () {
       ensureButton();

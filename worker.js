@@ -387,16 +387,24 @@ export default {
         });
       }
       const patch = shell.slice(start, end);
+      // O HTML estático pode carregar um yard-module antigo dentro da lista
+      // de scripts. Remova todas as versões existentes antes de adicionar
+      // somente a versão atual; do contrário, a trava global do módulo antigo
+      // pode impedir a inicialização do módulo novo.
+      const cleanPatch = patch.replace(
+        /<script\b(?=[^>]*\bsrc=["'][^"']*yard-module\.js(?:\?[^"']*)?["'])[^>]*><\\?\/script>/gi,
+        ''
+      );
       const patchTags = [
-        patch.includes('/pedido-minimo.js') ? '' : '<script src="/pedido-minimo.js?v=2"><\\/script>',
-        patch.includes('/pcd-mapa.js') ? '' : '<script src="/pcd-mapa.js?v=20261218-1"><\\/script>',
-        patch.includes('/status-card-cleanup.js') ? '' : '<script src="/status-card-cleanup.js?v=20261216-1"><\\/script>',
-        patch.includes('/prioritization.js') ? '' : '<script src="/prioritization.js?v=20261218-1"><\\/script>',
-        '<script src="/yard-module.js?v=20261218-9"><\\/script>',
-        patch.includes('/daily-session.js') ? '' : '<script src="/daily-session.js?v=20261216-2"><\\/script>'
+        cleanPatch.includes('/pedido-minimo.js') ? '' : '<script src="/pedido-minimo.js?v=2"><\\/script>',
+        cleanPatch.includes('/pcd-mapa.js') ? '' : '<script src="/pcd-mapa.js?v=20261218-1"><\\/script>',
+        cleanPatch.includes('/status-card-cleanup.js') ? '' : '<script src="/status-card-cleanup.js?v=20261216-1"><\\/script>',
+        cleanPatch.includes('/prioritization.js') ? '' : '<script src="/prioritization.js?v=20261218-1"><\\/script>',
+        '<script src="/yard-module.js?v=20261218-10"><\\/script>',
+        cleanPatch.includes('/daily-session.js') ? '' : '<script src="/daily-session.js?v=20261216-2"><\\/script>'
       ].join('');
       const html = patchTags
-        ? shell.slice(0, end) + patchTags + shell.slice(end)
+        ? shell.slice(0, start) + cleanPatch + patchTags + shell.slice(end)
         : shell;
 
       return new Response(html, {

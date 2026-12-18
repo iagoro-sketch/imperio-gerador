@@ -1,4 +1,5 @@
 import { pedidoMinimoJs } from './pedido-minimo-worker.js';
+/* Deploy marker: Pátio V35.12.26 - natural bay order, rear direct slots, image PDF/XLSX. */
 /* Deploy marker: Pátio V35.12.25 - front-priority row, front-first parking, 26 main slots. */
 /* Deploy marker: PCD historical tests V35.12.24 - safe dynamic yard handoff. */
 /* Deploy marker: Patio V35.12.23 - vans arranged in two columns of three. */

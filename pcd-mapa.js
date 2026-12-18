@@ -1017,6 +1017,7 @@
     if (!result) return;
     const head = document.getElementById('pcdmThead');
     const body = document.getElementById('pcdmTbody');
+    if (!head || !body) throw new Error('A tabela de prévia PCD/MAPA não está disponível no painel.');
     const rows = result.rows;
     const tableBox = document.querySelector('#pcd-mapa .pcdm-tablebox');
     if (tableBox) tableBox.classList.remove('is-empty');
@@ -1264,13 +1265,16 @@
       return;
     }
     const processButton = document.getElementById('pcdmProcess');
+    let processStage = 'leitura dos arquivos';
     processButton.disabled = true;
     processButton.textContent = 'Processando...';
     setHistoryClassification('Lendo a data da operação e verificando se os relatórios correspondem ao próximo dia operacional…','saving');
     setStatus('Lendo o CSV e relacionando as placas aos mapas do PDF...', '');
     try {
+      processStage = 'leitura do CSV e do PDF de mapas';
       const routes = parseRoutes(await csvFile.text());
       const pdfData = await parsePDFMaps(pdfFile);
+      processStage = 'consolidação e identificação da data da operação';
       result = buildResult(routes,pdfData,csvFile.name,pdfFile.name);
       result.expectedOperationDate = addISODateDays(manausTodayISO(),1);
       result.isD1 = !!result.date && result.date === result.expectedOperationDate;
@@ -1283,6 +1287,7 @@
       }
       var scaleFound = false;
       var scaleMonth = result.date ? monthFromDate(result.date) : '';
+      processStage = 'consulta à escala oficial de matinais';
       try {
         if (scaleMonth) scaleFound = await loadMatinalScale(scaleMonth, true);
         else setText('pcdmScaleState','Matinal N/D: data da operação não identificada.');
@@ -1298,12 +1303,24 @@
       setText('pcdmMaps',result.mapCount.toLocaleString('pt-BR'));
       setText('pcdmPending',result.pending.toLocaleString('pt-BR'));
       setText('pcdmFootInfo',result.pdfPages + ' páginas lidas · ' + result.plateCount + ' placas na matriz ativa · data da rota ' + (result.date || 'não identificada') + ' · escala ' + (scaleMonth || 'N/D'));
+      processStage = 'montagem da prévia PCD/MAPA';
       renderWarnings(result);
       activeTab = 'pcd';
       renderPreview();
       setExportEnabled(true);
-      publishPriorityToEngine(result);
+      processStage = 'integração com a priorização';
+      var priorityError = null;
+      try {
+        publishPriorityToEngine(result);
+      } catch (priorityErr) {
+        priorityError = priorityErr;
+        console.error('[PCD/MAPA] Falha ao entregar dados à priorização:', priorityErr);
+      }
       var statusMessages = [];
+      if (priorityError) {
+        statusMessages.push('PCD/MAPA lido e disponível para exportação, mas a integração com a priorização falhou: ' +
+          (priorityError.message || String(priorityError)));
+      }
       if (result.pending || result.warnings.length) {
         statusMessages.push('Processamento concluído com ' + result.pending + ' rota(s) pendente(s) de vínculo. Revise os avisos antes de exportar.');
       }
@@ -1321,9 +1338,11 @@
       result = null;
       setText('pcdmRoutes','—'); setText('pcdmMaps','—'); setText('pcdmPending','—');
       setExportEnabled(false);
-      document.getElementById('pcdmWarnings').hidden = true;
+      const warningElement = document.getElementById('pcdmWarnings');
+      if (warningElement) warningElement.hidden = true;
       setPreviewEmpty('Não foi possível processar os relatórios.');
-      setStatus(e.message || String(e),'error');
+      console.error('[PCD/MAPA] Falha na etapa ' + processStage + ':', e);
+      setStatus('Falha na etapa ' + processStage + ': ' + (e.message || String(e)),'error');
     } finally {
       processButton.disabled = false;
       processButton.textContent = 'Processar relatórios';

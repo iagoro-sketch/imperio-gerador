@@ -604,7 +604,18 @@
     window.__DWS_PRIORITY_ITEMS__ = balanced;
     window.__DWS_PRIORITY_SOURCE__ = source || 'Matriz / PCD + rotas críticas';
     setMixStatus('Aguardando o mix OCP da carga de hoje…', 'loading');
-    originalFinalize.call(this, balanced, window.__DWS_PRIORITY_SOURCE__, recalcable);
+    try {
+      originalFinalize.call(this, balanced, window.__DWS_PRIORITY_SOURCE__, recalcable);
+    } catch (error) {
+      const message = String(error && error.message ? error.message : error);
+      const legacyDomFailure = /Cannot set properties of null\s*\(setting ['"]innerHTML['"]\)/i.test(message);
+      if (!legacyDomFailure) throw error;
+      console.warn('Renderização antiga do pátio ignorada; usando o croqui dinâmico.', error);
+      try { if (typeof window.renderPriority === 'function') window.renderPriority(); }
+      catch (renderError) { console.error('Falha ao redesenhar a priorização.', renderError); }
+      try { refreshDynamicYard(); }
+      catch (yardError) { console.error('Falha ao atualizar o croqui dinâmico.', yardError); }
+    }
     loadDailyMix(rawRows, source, recalcable);
   };
 
@@ -992,19 +1003,16 @@
   ].join('');
   document.head.appendChild(style);
 
-  if (typeof originalAutoYard === 'function') {
-    window.autoPlaceYard = function() {
-      const rows = window.__DWS_PRIORITY_ITEMS__ || [];
-      const criticalRows = rows.filter(x => x.critical);
-      const saved = criticalRows.map(x => [x, x.matinal]);
-      criticalRows.forEach(x => { x.matinal = 1; });
-      originalAutoYard.call(this);
-      saved.forEach(([x, matinal]) => { x.matinal = matinal; });
-      if (typeof originalRenderYard === 'function') originalRenderYard.call(this);
-    };
-    const btn = document.getElementById('autoYard');
-    if (btn) btn.onclick = () => window.autoPlaceYard();
+  // O croqui dinâmico substitui o renderizador antigo do pátio.
+  function refreshDynamicYard() {
+    const yard = window.__DWS_YARD_POSITIONS__;
+    if (yard && typeof yard.render === 'function') return yard.render();
+    return undefined;
   }
+  if (typeof originalAutoYard === 'function') window.autoPlaceYard = refreshDynamicYard;
+  if (typeof originalRenderYard === 'function') window.renderYard = refreshDynamicYard;
+  const legacyAutoButton = document.getElementById('autoYard');
+  if (legacyAutoButton) legacyAutoButton.onclick = refreshDynamicYard;
 
   ensurePriorityActions();
   console.info('Motor inteligente de Priorização carregado. Rotas críticas:', CRITICAL.length);

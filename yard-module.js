@@ -1,8 +1,7 @@
 /* PÁTIO / POSIÇÕES • Painel Roteirizador
- * Croqui operacional baseado nas fotos reais enviadas e no layout aprovado.
- * 11 vagas prioritárias junto ao prédio, 14 baias duplas sob o galpão amarelo,
- * área de vans à direita e corredor central de circulação.
- * Os dados dos veículos vêm exclusivamente da Matriz / PCD e da Priorização.
+ * 11 vagas prioritárias na primeira faixa junto ao acesso.
+ * Galpão: 14 posições frontais; baias 01–12 também aceitam fundo (26 posições).
+ * Baias 13–14: uma posição frontal cada. Vans: 6 posições.
  */
 (function () {
   'use strict';
@@ -13,7 +12,8 @@
   const STYLE_ID = 'dwsYardRealStyles';
   const PRIORITY_CAPACITY = 11;
   const DOUBLE_BAYS = 14;
-  const MAIN_CAPACITY = DOUBLE_BAYS * 2;
+  const DOUBLE_CAPACITY_BAYS = 12;
+  const MAIN_CAPACITY = DOUBLE_BAYS + DOUBLE_CAPACITY_BAYS;
   const TOTAL_TRUCK_CAPACITY = PRIORITY_CAPACITY + MAIN_CAPACITY;
   const VANS_CAPACITY = 6;
 
@@ -146,42 +146,24 @@
         '</span><span class="dwy-slot-state">LIVRE</span></div>' +
         '<strong class="dwy-empty-text">Disponível</strong></article>';
     }
-
-    const row = item.row || {};
-    const matinal = matinalLabel(row);
-    const critical = !!row.critical || Number(row.priorityTier) === 1;
-    const plate = clean(row.plate || row.placa);
-    const driver = clean(row.driver || row.motorista);
-    const routes = item.routes.length > 1 ? item.routes.length + ' rotas' : routeName(item);
-    const extra = [plate, driver].filter(Boolean).join(' • ');
-    const classes = [
-      'dwy-slot','dwy-occupied','dwy-' + kind,
-      compact ? 'dwy-compact' : '',
-      critical ? 'dwy-critical' : '',
-      matinal === '1º MATINAL' ? 'dwy-matinal-1' : '',
-      matinal === '2º MATINAL' ? 'dwy-matinal-2' : '',
-      matinal === 'DEMAIS' ? 'dwy-matinal-3' : ''
-    ].filter(Boolean).join(' ');
-
-    return '<article class="' + classes + '" title="' + esc(routeName(item) + (plate ? ' • ' + plate : '') + (driver ? ' • ' + driver : '')) + '">' +
+    const critical = !!item.row.critical || Number(item.row.priorityTier) === 1;
+    const route = routeName(item);
+    const classes = ['dwy-slot','dwy-occupied','dwy-' + kind,compact ? 'dwy-compact' : '',critical ? 'dwy-critical' : ''].filter(Boolean).join(' ');
+    return '<article class="' + classes + '" title="' + esc(vehicleName(item) + ' • ' + route) + '">' +
       '<div class="dwy-slot-head"><span class="dwy-slot-code">' + esc(label) +
       '</span><span class="dwy-slot-state">OCUPADA</span></div>' +
       '<strong class="dwy-fleet">' + esc(vehicleName(item)) + '</strong>' +
-      '<span class="dwy-route">' + esc(routes) + '</span>' +
-      (extra ? '<small class="dwy-extra">' + esc(extra) + '</small>' : '') +
-      (matinal ? '<span class="dwy-matinal">' + esc(matinal) + '</span>' : '') +
-      (critical ? '<span class="dwy-critical-tag">PRIORIDADE</span>' : '') +
-      '</article>';
+      '<span class="dwy-route">' + esc(route) + '</span></article>';
   }
 
   function supportCard(item, index, prefix) {
-    const plate = clean(item.row && (item.row.plate || item.row.placa));
     return '<article class="dwy-support-card">' +
       '<span class="dwy-support-index">' + prefix + String(index + 1).padStart(2, '0') + '</span>' +
       '<strong>' + esc(vehicleName(item)) + '</strong>' +
-      '<span>' + esc(routeName(item)) + (plate ? ' • ' + esc(plate) : '') + '</span>' +
+      '<span>' + esc(routeName(item)) + '</span>' +
       '</article>';
   }
+
 
   function installStyles() {
     if (document.getElementById(STYLE_ID)) return;
@@ -198,7 +180,7 @@
       '.dwy-map-frame{border:1px solid #cbd6e1;border-radius:16px;background:#eaf0f6;padding:12px;box-shadow:0 10px 28px rgba(0,0,0,.12)}',
       '.dwy-map-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 2px 10px;color:#25384b;font-size:10px;font-weight:900;letter-spacing:.055em}',
       '.dwy-map-top span:last-child{font-weight:700;color:#6c7f92;letter-spacing:0}',
-      '.dwy-plan{display:grid;grid-template-columns:minmax(0,3.4fr) minmax(205px,.88fr);grid-template-areas:"main vans" "aisle vans" "priority vans" "gates gates";gap:10px;align-items:stretch}',
+      '.dwy-plan{display:grid;grid-template-columns:minmax(0,3.4fr) minmax(205px,.88fr);grid-template-areas:"gates gates" "priority vans" "aisle vans" "main vans";gap:10px;align-items:stretch}',
       '.dwy-zone{border:1px solid #bcc9d6;border-radius:11px;background:#f9fbfd;padding:10px;min-width:0}',
       '.dwy-zone-heading{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin:0 0 8px}',
       '.dwy-zone-title{margin:0;color:#183047;font-size:12px;font-weight:950;letter-spacing:.015em}',
@@ -208,36 +190,34 @@
       '.dwy-bays{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;direction:rtl}',
       '.dwy-bay{direction:ltr;min-width:0;border:1px solid #c9d4df;border-radius:6px;background:#e3eaf1;padding:3px;display:flex;flex-direction:column;gap:3px}',
       '.dwy-bay-label{text-align:center;font-size:8px;font-weight:950;color:#52677c;padding:2px 0}',
-      '.dwy-bay-places{display:grid;grid-template-rows:1fr 1fr;gap:3px;min-height:104px}',
-      '.dwy-slot{position:relative;min-width:0;min-height:76px;border:1px dashed #a6b4c2;border-radius:5px;background:#fff;padding:5px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;overflow:hidden}',
+      '.dwy-bay-places{display:grid;grid-template-rows:1fr 1fr;gap:3px;min-height:155px}',
+      '.dwy-bay-places.single{grid-template-rows:1fr;min-height:155px}',
+      '.dwy-bay-places.single .dwy-slot{min-height:155px}',
+      '.dwy-slot{position:relative;min-width:0;min-height:76px;border:1px dashed #a6b4c2;border-radius:5px;background:#fff;padding:6px 4px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;overflow:hidden}',
       '.dwy-slot-head{display:flex;justify-content:space-between;align-items:center;gap:2px;width:100%;min-width:0}',
       '.dwy-slot-code{font-size:8px;color:#526a80;font-weight:950;white-space:nowrap}',
       '.dwy-slot-state{font-size:6px;color:#92a0ae;font-weight:900;letter-spacing:.025em}',
       '.dwy-empty-text{font-size:8px;color:#97a5b2;font-weight:750}',
       '.dwy-fleet{font-size:15px;line-height:1;color:#fff;font-weight:950;font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden;text-overflow:ellipsis}',
-      '.dwy-route{font-size:7px;color:#ecf3f9;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dwy-extra{font-size:6px;color:#d4e1eb;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dwy-route{font-size:9px;color:#ecf3f9;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
+      '.dwy-extra{display:none}',
       '.dwy-occupied{border-style:solid;border-color:#426985;background:#244963}',
       '.dwy-occupied .dwy-slot-code{color:#d9e6f1}',
       '.dwy-occupied .dwy-slot-state{color:#bad0e1}',
       '.dwy-main.dwy-critical,.dwy-priority.dwy-critical{border-color:#ba8232;background:#62461d}',
       '.dwy-van{border-color:#438194;background:#1d5664}',
-      '.dwy-matinal{font-size:6px;font-weight:950;padding:2px 4px;border-radius:9px;background:#174a39;color:#a8efc9;white-space:nowrap}',
-      '.dwy-matinal-2 .dwy-matinal{background:#705b16;color:#ffed9d}',
-      '.dwy-matinal-3 .dwy-matinal{background:#642d3a;color:#ffd0d8}',
-      '.dwy-critical-tag{font-size:6px;font-weight:950;color:#ffe2a3;background:#6b401c;border-radius:8px;padding:2px 4px}',
+      '.dwy-matinal,.dwy-critical-tag{display:none!important}',
       '.dwy-aisle{grid-area:aisle;min-height:95px;border:2px dashed #8fa2b5;border-radius:12px;background:repeating-linear-gradient(135deg,#e5ebf1,#e5ebf1 12px,#edf2f6 12px,#edf2f6 24px);display:flex;align-items:center;justify-content:center;gap:18px;padding:10px;text-align:center;color:#526a80}',
       '.dwy-aisle-arrows{font-size:24px;letter-spacing:7px;color:#869cad;white-space:nowrap}',
       '.dwy-aisle-label strong{display:block;font-size:13px;color:#304a61;font-weight:950;letter-spacing:.04em}',
       '.dwy-aisle-label small{display:block;font-size:9px;color:#71869a;margin-top:3px}',
       '.dwy-priority-zone{grid-area:priority;border-left:7px solid #e0b64d;background:#fffdf8}',
       '.dwy-priority-slots{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;direction:rtl}.dwy-priority-slots .dwy-slot{direction:ltr}',
-      '.dwy-priority-slots .dwy-slot{min-height:88px;transform:skewX(-4deg);background:#fbf4e7;border-color:#cda55e}',
-      '.dwy-priority-slots .dwy-slot>*{transform:skewX(4deg)}',
+      '.dwy-priority-slots .dwy-slot{min-height:92px;background:#fbf4e7;border-color:#cda55e}',
       '.dwy-priority-slots .dwy-occupied{background:#5b411c;border-color:#cda55e}',
       '.dwy-priority-slots .dwy-empty{background:#fffdf9}',
       '.dwy-priority-slots .dwy-fleet{color:#fff}',
-      '.dwy-building-tag{display:inline-flex;align-items:center;gap:6px;background:#e9edf2;color:#53677a;border:1px solid #c6d0da;border-radius:6px;padding:5px 8px;font-size:8px;font-weight:900;margin:0 0 7px}',
+      '.dwy-building-tag{display:inline-flex;align-items:center;gap:6px;background:#fff0cb;color:#785414;border:1px solid #dfbd73;border-radius:6px;padding:5px 8px;font-size:8px;font-weight:900;margin:0 0 7px}',
       '.dwy-vans{grid-area:vans;border:2px dashed #55a8b9;background:#edf8fa;display:flex;flex-direction:column;min-height:100%;}',
       '.dwy-van-title{color:#1a5868}',
       '.dwy-vans-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(96px,auto));grid-auto-flow:column;gap:6px;align-content:start}',
@@ -262,10 +242,10 @@
       '.dwy-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:9px 2px 0;color:#8a9caf;font-size:8px}',
       '.dwy-empty-data{display:block;margin:10px 0 0;border:1px solid #d8bf7f;border-radius:8px;background:#fff7e2;color:#785c22;padding:10px 12px;font-size:9px;line-height:1.5}',
       '@media(max-width:1200px){.dwy-bays{grid-template-columns:repeat(7,minmax(0,1fr))}.dwy-plan{grid-template-columns:minmax(0,2.6fr) minmax(180px,.9fr)}.dwy-priority-slots{grid-template-columns:repeat(6,minmax(0,1fr))}}',
-      '@media(max-width:820px){.dwy-plan{grid-template-columns:1fr;grid-template-areas:"main" "aisle" "priority" "vans" "gates"}.dwy-vans{min-height:170px}.dwy-bay-places{min-height:98px}}',
-      '@media(max-width:520px){.dwy-board{padding:0 0 18px}.dwy-map-frame{padding:7px}.dwy-bays{grid-template-columns:repeat(4,minmax(0,1fr))}.dwy-priority-slots{grid-template-columns:repeat(4,minmax(0,1fr))}.dwy-support{grid-template-columns:1fr}.dwy-aisle{gap:6px;min-height:75px}.dwy-aisle-arrows{font-size:16px;letter-spacing:2px}.dwy-slot{min-height:75px}.dwy-vans-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(86px,auto));grid-auto-flow:column}.dwy-vans-grid .dwy-slot{min-height:86px}.dwy-support-card{grid-template-columns:40px 55px minmax(0,1fr)}}',
+      '@media(max-width:820px){.dwy-plan{grid-template-columns:1fr;grid-template-areas:"gates" "priority" "aisle" "main" "vans"}.dwy-vans{min-height:170px}.dwy-bay-places{min-height:155px}}',
+      '@media(max-width:520px){.dwy-board{padding:0 0 18px}.dwy-map-frame{padding:7px}.dwy-bays{grid-template-columns:repeat(4,minmax(0,1fr))}.dwy-priority-slots{grid-template-columns:repeat(4,minmax(0,1fr))}.dwy-support{grid-template-columns:1fr}.dwy-aisle{gap:6px;min-height:75px}.dwy-aisle-arrows{font-size:16px;letter-spacing:2px}.dwy-slot{min-height:75px}.dwy-bay-places.single,.dwy-bay-places.single .dwy-slot{min-height:155px}.dwy-vans-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(86px,auto));grid-auto-flow:column}.dwy-vans-grid .dwy-slot{min-height:86px}.dwy-support-card{grid-template-columns:40px 55px minmax(0,1fr)}}',
       '@page{size:A3 landscape;margin:8mm}',
-      '@media print{body *{visibility:hidden!important}.dwy-board,.dwy-board *{visibility:visible!important}.dwy-board{position:absolute;left:0;top:0;width:100%;max-width:none;padding:0;color:#111}.dwy-header-right .dwy-button{display:none!important}.dwy-date{color:#222;background:#fff;border-color:#aaa}.dwy-map-frame{box-shadow:none;border:1px solid #bbb;break-inside:avoid}.dwy-plan{grid-template-columns:minmax(0,3.4fr) minmax(180px,.88fr)}.dwy-bays{grid-template-columns:repeat(14,minmax(0,1fr))}.dwy-priority-slots{grid-template-columns:repeat(11,minmax(0,1fr))}.dwy-vans-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(82px,auto));grid-auto-flow:column}.dwy-slot{min-height:68px}.dwy-support{break-inside:avoid}.dwy-support-list{max-height:none;overflow:visible}.dwy-empty-data,.dwy-warning{break-inside:avoid}.dwy-zone-sub,.dwy-route,.dwy-extra,.dwy-footer{color:#333!important}}'
+      '@media print{body *{visibility:hidden!important}.dwy-board,.dwy-board *{visibility:visible!important}.dwy-board{position:absolute;left:0;top:0;width:100%;max-width:none;padding:0;color:#111}.dwy-header-right .dwy-button{display:none!important}.dwy-date{color:#222;background:#fff;border-color:#aaa}.dwy-map-frame{box-shadow:none;border:1px solid #bbb;break-inside:avoid}.dwy-plan{grid-template-columns:minmax(0,3.4fr) minmax(180px,.88fr);grid-template-areas:"gates gates" "priority vans" "aisle vans" "main vans"}.dwy-bays{grid-template-columns:repeat(14,minmax(0,1fr))}.dwy-bay-places{min-height:155px}.dwy-bay-places.single,.dwy-bay-places.single .dwy-slot{min-height:155px}.dwy-priority-slots{grid-template-columns:repeat(11,minmax(0,1fr))}.dwy-vans-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(82px,auto));grid-auto-flow:column}.dwy-slot{min-height:68px}.dwy-support{break-inside:avoid}.dwy-support-list{max-height:none;overflow:visible}.dwy-empty-data,.dwy-warning{break-inside:avoid}.dwy-zone-sub,.dwy-route,.dwy-footer{color:#333!important}}'
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -281,21 +261,21 @@
         '</div>' +
       '</header>' +
       '<section class="dwy-map-frame">' +
-        '<div class="dwy-map-top"><span>CROQUI DO PÁTIO • VISTA SUPERIOR</span><span>39 vagas para caminhões • 6 vagas para vans</span></div>' +
+        '<div class="dwy-map-top"><span>CROQUI DO PÁTIO • VISTA SUPERIOR</span><span>37 posições para caminhões • 6 posições para vans</span></div>' +
         '<div class="dwy-plan">' +
           '<section class="dwy-zone dwy-roof">' +
-            '<div class="dwy-zone-heading"><div><span class="dwy-roof-tag">GALPÃO AMARELO • SETOR COBERTO</span><h2 class="dwy-zone-title" style="margin-top:6px">28 POSIÇÕES DE CAMINHÕES</h2></div>' +
-            '<span class="dwy-zone-sub">14 baias • 2 posições por baia</span></div>' +
+            '<div class="dwy-zone-heading"><div><span class="dwy-roof-tag">GALPÃO AMARELO • SETOR COBERTO</span><h2 class="dwy-zone-title" style="margin-top:6px">26 POSIÇÕES DE CAMINHÕES</h2></div>' +
+            '<span class="dwy-zone-sub">Baias 01–12: frente + fundo • 13–14: somente frente</span></div>' +
             '<div class="dwy-bays" id="dwyBays"></div>' +
           '</section>' +
           '<aside class="dwy-zone dwy-vans">' +
-            '<div class="dwy-zone-heading"><div><h2 class="dwy-zone-title dwy-van-title">VANS • 6 POSIÇÕES</h2><span class="dwy-zone-sub">3 na fileira superior + 3 na inferior</span></div></div>' +
+            '<div class="dwy-zone-heading"><div><h2 class="dwy-zone-title dwy-van-title">VANS • 6 POSIÇÕES</h2><span class="dwy-zone-sub">2 posições • 3 veículos em cada</span></div></div>' +
             '<div class="dwy-vans-grid" id="dwyVans"></div>' +
           '</aside>' +
           '<div class="dwy-aisle"><span class="dwy-aisle-arrows">← ⇄ →</span><span class="dwy-aisle-label"><strong>PÁTIO OPERACIONAL</strong><small>Corredor central de circulação e manobra</small></span><span class="dwy-aisle-arrows">← ⇄ →</span></div>' +
           '<section class="dwy-zone dwy-priority-zone">' +
-            '<div class="dwy-building-tag">PRÉDIO / GRADIL • FAIXA LATERAL</div>' +
-            '<div class="dwy-zone-heading"><h2 class="dwy-zone-title">11 POSIÇÕES PRIORITÁRIAS</h2><span class="dwy-zone-sub">Ordem oficial de saída</span></div>' +
+            '<div class="dwy-building-tag">FRENTE DO PÁTIO • PRIMEIRA FAIXA JUNTO AO ACESSO</div>' +
+            '<div class="dwy-zone-heading"><h2 class="dwy-zone-title">11 POSIÇÕES PRIORITÁRIAS</h2><span class="dwy-zone-sub">P01 é a primeira vaga de saída</span></div>' +
             '<div class="dwy-priority-slots" id="dwyPrioritySlots"></div>' +
           '</section>' +
           '<div class="dwy-gates"><span class="dwy-gates-note">FRENTE DO PÁTIO / ACESSO</span><span class="dwy-gate dwy-entry">ENTRADA</span><span class="dwy-gate dwy-exit">SAÍDA</span><span class="dwy-gates-note">Manter faixa de passagem livre</span></div>' +
@@ -364,8 +344,11 @@
     }
     for (let bay = 0; bay < DOUBLE_BAYS; bay++) {
       const number = String(bay + 1).padStart(2,'0');
-      rows.push(exportRow('GALPÃO AMARELO', 'B' + number + '-FRENTE', main[bay * 2]));
-      rows.push(exportRow('GALPÃO AMARELO', 'B' + number + '-FUNDO', main[bay * 2 + 1]));
+      rows.push(exportRow('GALPÃO AMARELO', 'B' + number + '-FRENTE', main[bay]));
+    }
+    for (let bay = 0; bay < DOUBLE_CAPACITY_BAYS; bay++) {
+      const number = String(bay + 1).padStart(2,'0');
+      rows.push(exportRow('GALPÃO AMARELO', 'B' + number + '-FUNDO', main[DOUBLE_BAYS + bay]));
     }
     for (let i = 0; i < VANS_CAPACITY; i++) {
       rows.push(exportRow('VANS', 'V' + String(i + 1).padStart(2,'0'), vans[i]));
@@ -522,13 +505,14 @@
 
     root.querySelector('#dwyBays').innerHTML =
       Array.from({length:DOUBLE_BAYS},(_,i) => {
-        const front = main[i * 2];
-        const back = main[i * 2 + 1];
+        const front = main[i];
+        const back = i < DOUBLE_CAPACITY_BAYS ? main[DOUBLE_BAYS + i] : null;
         const number = String(i + 1).padStart(2,'0');
+        const placesClass = i < DOUBLE_CAPACITY_BAYS ? 'dwy-bay-places' : 'dwy-bay-places single';
         return '<article class="dwy-bay"><div class="dwy-bay-label">BAIA ' + number + '</div>' +
-          '<div class="dwy-bay-places">' +
-            vehicleCard(back,number + ' • FUNDO','main',true) +
+          '<div class="' + placesClass + '">' +
             vehicleCard(front,number + ' • FRENTE','main',true) +
+            (i < DOUBLE_CAPACITY_BAYS ? vehicleCard(back,number + ' • FUNDO','main',true) : '') +
           '</div></article>';
       }).join('');
 
@@ -564,7 +548,7 @@
     empty.hidden = !!data.sourceCount;
     empty.textContent = 'Aguardando o processamento do PCD/MAPA. Ao processar os relatórios, as rotas e frotas identificadas ocuparão automaticamente as posições.';
     const warnings = [];
-    if (overflowTrucks.length) warnings.push(overflowTrucks.length + ' caminhão(ões) excedem as 39 vagas mapeadas.');
+    if (overflowTrucks.length) warnings.push(overflowTrucks.length + ' caminhão(ões) excedem as 37 vagas mapeadas.');
     if (overflowVans.length) warnings.push(overflowVans.length + ' van(s) excedem as 6 vagas do setor.');
     if (data.unidentified.length) warnings.push(data.unidentified.length + ' registro(s) sem frota/placa não foram alocados automaticamente.');
     const warning = root.querySelector('#dwyWarnings');
@@ -629,7 +613,7 @@
       render:renderBoard,
       mount:scheduleMount,
       getCapacity:function () {
-        return {priority:PRIORITY_CAPACITY, main:MAIN_CAPACITY, vans:VANS_CAPACITY, total:TOTAL_TRUCK_CAPACITY + VANS_CAPACITY, doubleBays:DOUBLE_BAYS};
+        return {priority:PRIORITY_CAPACITY, main:MAIN_CAPACITY, vans:VANS_CAPACITY, total:TOTAL_TRUCK_CAPACITY + VANS_CAPACITY, totalBays:DOUBLE_BAYS, doubleBays:DOUBLE_CAPACITY_BAYS, singleBays:DOUBLE_BAYS - DOUBLE_CAPACITY_BAYS};
       }
     };
   }

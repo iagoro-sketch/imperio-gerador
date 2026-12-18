@@ -90,6 +90,7 @@
 .vale-filter strong{display:block;color:#294a70;font-size:11px;font-weight:700}
 .vale-run-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid #edf1f6}
 .vale-run-footer strong,.vale-run-footer small{display:block}
+.vale-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .vale-run-footer strong{color:#3e5d7d;font-size:10px}
 .vale-run-footer small{color:#91a0b0;font-size:9px;margin-top:4px}
 .vale-jobs{margin-top:16px;border-top:1px solid #edf1f6;padding-top:13px}
@@ -100,7 +101,7 @@
 .vale-job-error{color:#b24e4e;font-size:9px;margin-top:4px}
 #valeJobMessage{margin-top:12px}
 @media(max-width:900px){.vale-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.vale-job-row{grid-template-columns:1fr auto}}
-@media(max-width:560px){.vale-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.vale-run-footer{align-items:flex-start;flex-direction:column}.vale-run-footer .btn{width:100%}.vale-job-row{grid-template-columns:1fr}.vale-job-date{text-align:left}}
+@media(max-width:560px){.vale-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.vale-run-footer{align-items:flex-start;flex-direction:column}.vale-run-footer .btn{width:100%}.vale-actions{width:100%;flex-direction:column}.vale-actions button{width:100%}.vale-job-row{grid-template-columns:1fr}.vale-job-date{text-align:left}}
 </style>
 <script>
 (function () {
@@ -393,16 +394,31 @@ async function createValesReportJob(){
  const button=$("runValesReport"),message=$("valeJobMessage");
  if(!button)return;
  button.disabled=true;button.textContent="Solicitando…";
- if(message){message.className="message info";message.textContent="Enviando a consulta para a fila do agente…";message.classList.remove("hidden");}
+ if(message){message.className="message info";message.textContent="Enviando a consulta 03.05.26 para a fila…";message.classList.remove("hidden");}
  try{
   const result=await towerApiCall("job_create",{input:{routine_code:"03.05.26"}});
-  if(message){message.className="message success";message.textContent=result.already_pending?"Já existe uma consulta em andamento. Acompanhe o status abaixo.":"Consulta adicionada à fila. O primeiro computador livre e pronto para o Promax executará a rotina.";}
+  if(message){message.className="message success";message.textContent=result.already_pending?"Já existe uma consulta em andamento. Acompanhe o status abaixo.":"Consulta adicionada. Após o relatório de vales, a Escala de Equipe será agendada com a mesma data.";}
   notify("Consulta 03.05.26 enviada para a fila.");
   await refreshValesJobs();
  }catch(error){
   if(message){message.className="message "+(error.status===409?"info":"error");message.textContent=error.status===409?"Já existe uma consulta do Relatório de Vales na fila ou em execução. Acompanhe abaixo.":(error.message||"Não foi possível solicitar a consulta.");}
   try{await refreshValesJobs();}catch(_){}
  }finally{button.disabled=false;button.textContent="Consultar vales de ontem";}
+}
+async function createTeamRosterJob(){
+ const button=$("runTeamRoster"),message=$("valeJobMessage");
+ if(!button)return;
+ button.disabled=true;button.textContent="Solicitando escala…";
+ if(message){message.className="message info";message.textContent="Vinculando a Escala de Equipe à data da última consulta 03.05.26…";message.classList.remove("hidden");}
+ try{
+  const result=await towerApiCall("job_create",{input:{routine_code:"03.11.29"}});
+  if(message){message.className="message success";message.textContent=result.already_pending?"A Escala de Equipe dessa data já foi solicitada. Acompanhe abaixo.":"Escala de Equipe adicionada à fila com a mesma data do último relatório de vales concluído.";}
+  notify("Consulta 03.11.29 enviada para a fila.");
+  await refreshValesJobs();
+ }catch(error){
+  if(message){message.className="message "+(error.status===409?"info":"error");message.textContent=error.message||"Não foi possível solicitar a Escala de Equipe.";}
+  try{await refreshValesJobs();}catch(_){}
+ }finally{button.disabled=false;button.textContent="Consultar equipe da última consulta de vales";}
 }
 
 async function refreshTowerAgentStatus(){
@@ -452,9 +468,9 @@ async function renderModule(){
  '<div class="agent-step"><span class="agent-step-number">01</span><div><b>Abrir 03.05.26</b><small>Entrar na rotina Relatório de Vales pelo Promax.</small></div></div>'+
  '<div class="agent-step"><span class="agent-step-number">02</span><div><b>Visualizar os vales</b><small>Classificação Vale e data D-1, com filtros conferidos.</small></div></div>'+
  '<div class="agent-step"><span class="agent-step-number">03</span><div><b>Receber o relatório</b><small>Capturar o CSV ou PDF e guardar o arquivo bruto.</small></div></div>'+
- '<div class="agent-step"><span class="agent-step-number">04</span><div><b>Conferir os dados</b><small>O cruzamento com as equipes será a próxima rotina.</small></div></div></div>'+
- '<div class="agent-bridge-note"><strong>Escopo desta etapa:</strong> a rotina 03.05.26 apenas consulta e captura o relatório de vales gerados. Não cruza equipes, não gera documentos finais do desmembramento e não envia para impressão.</div></section>'+
- '<section class="panel blue-top vale-report-panel">\n <div class="panel-head"><h2>03.05.26 · Relatório de Vales</h2><span class="status ok">PRIMEIRA ROTINA TOWER</span></div>\n <p class="manual-upload-intro">Consulta os vales gerados no Promax para ontem (D-1). A data é calculada automaticamente; não há seleção manual.</p>\n <div class="vale-filter-grid">\n  <div class="vale-filter"><small>CLASSIFICAÇÃO</small><strong>Vale</strong></div>\n  <div class="vale-filter"><small>DATA INICIAL / FINAL</small><strong>Ontem · D-1</strong></div>\n  <div class="vale-filter"><small>CAIXA</small><strong>0 a 99.999</strong></div>\n  <div class="vale-filter"><small>VALE</small><strong>0 a 999.999</strong></div>\n  <div class="vale-filter"><small>QUEBRA PÁGINA</small><strong>Desmarcada</strong></div>\n </div>\n <div class="vale-run-footer">\n  <div><strong>Execução manual</strong><small>O primeiro computador livre e pronto para o Promax assume a tarefa.</small></div>\n  <button id="runValesReport" class="btn">Consultar vales de ontem</button>\n </div>\n <div id="valeJobMessage" class="hidden"></div>\n <div class="vale-jobs"><div class="panel-head"><h2>Execuções recentes</h2><button id="refreshValeJobs" class="btn-light" type="button">Atualizar</button></div><div id="valeJobsList"><div class="empty">Ainda não há consultas registradas.</div></div></div>\n </section>'+
+ '<div class="agent-step"><span class="agent-step-number">04</span><div><b>Identificar a equipe</b><small>Executar 03.11.29 para a mesma data e guardar a Escala de Equipe.</small></div></div></div>'+
+ '<div class="agent-bridge-note"><strong>Fluxo integrado:</strong> após receber o CSV da 03.05.26, a Control Tower agenda automaticamente a 03.11.29 — Escala de Equipe — usando exatamente a mesma data. Os dois arquivos ficam registrados separadamente no lote. Impressão automática continua desabilitada.</div></section>'+
+ '<section class="panel blue-top vale-report-panel">\n <div class="panel-head"><h2>03.05.26 + 03.11.29 · Vales e Escala de Equipe</h2><span class="status ok">FLUXO SEQUENCIAL</span></div>\n <p class="manual-upload-intro">A consulta de vales usa ontem (D-1). Ao concluir, a Escala de Equipe é solicitada automaticamente para a mesma data. Para recuperar a escala da última consulta já concluída, use a ação secundária.</p>\n <div class="vale-filter-grid">\n  <div class="vale-filter"><small>CLASSIFICAÇÃO</small><strong>Vale</strong></div>\n  <div class="vale-filter"><small>DATA INICIAL / FINAL</small><strong>Ontem · D-1</strong></div>\n  <div class="vale-filter"><small>CAIXA</small><strong>0 a 99.999</strong></div>\n  <div class="vale-filter"><small>VALE</small><strong>0 a 999.999</strong></div>\n  <div class="vale-filter"><small>QUEBRA PÁGINA</small><strong>Desmarcada</strong></div>\n </div>\n <div class="vale-run-footer">\n  <div><strong>Execução manual</strong><small>O primeiro computador livre e pronto para o Promax assume a tarefa.</small></div>\n  <div class="vale-actions">\n   <button id="runTeamRoster" class="btn-light" type="button">Consultar equipe da última consulta de vales</button>\n   <button id="runValesReport" class="btn">Consultar vales de ontem</button>\n  </div>\n </div>\n <div id="valeJobMessage" class="hidden"></div>\n <div class="vale-jobs"><div class="panel-head"><h2>Execuções recentes</h2><button id="refreshValeJobs" class="btn-light" type="button">Atualizar</button></div><div id="valeJobsList"><div class="empty">Ainda não há consultas registradas.</div></div></div>\n </section>'+
  '<div class="agent-workspace-grid"><section class="panel blue-top"><div class="panel-head"><h2>Recebimento manual de arquivos</h2><span class="hint">ALTERNATIVA TEMPORÁRIA</span></div>'+
  '<p class="manual-upload-intro">Enquanto a conexão com o agente é preparada, você pode enviar os arquivos PCF para testar o recebimento e o registro dos lotes.</p>'+
  '<label class="dropzone" id="dropzone"><input id="filesInput" type="file" multiple accept=".pcf,.pdf,.csv,.txt" hidden><div class="upload-icon">⇧</div><strong>Arraste os arquivos aqui ou selecione no computador</strong><p>PCF, PDF, CSV ou TXT · até 50 MB por arquivo</p><span class="btn-light">Selecionar arquivos</span></label><div id="selectedFiles" class="file-list"></div>'+
@@ -495,6 +511,7 @@ async function renderModule(){
   }catch(error){notify(error.message||"Erro durante o envio.");button.disabled=false;button.textContent="Enviar arquivos";}
  });
  $("runValesReport").addEventListener("click",createValesReportJob);
+ $("runTeamRoster").addEventListener("click",createTeamRosterJob);
  $("refreshValeJobs").addEventListener("click",refreshValesJobs);
  $("refreshAgentStatus").addEventListener("click",refreshTowerAgentStatus);
  await refreshTowerAgentStatus();

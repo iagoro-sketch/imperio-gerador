@@ -322,6 +322,7 @@
       : '';
 
     const warnings = [];
+    if (!data.sourceCount) warnings.push('Nenhuma matriz PCD/priorização está carregada. O desenho aparece vazio até o processamento dos arquivos da operação.');
     if (overflow.length) warnings.push(overflow.length + ' caminhão(ões) excedem a capacidade mapeada de 39 posições (11 prioritárias + 28 principais).');
     if (data.unidentified.length) warnings.push(data.unidentified.length + ' rota(s) sem frota/placa identificável não foram colocadas em uma vaga.');
     const warningHtml = warnings.length
@@ -355,6 +356,7 @@
         '<section class="ym-sector"><div class="ym-sector-head"><h3 class="ym-sector-title">DIRETAS • FILA SEPARADA</h3><span class="ym-sector-note">' + data.directs.length + ' veículo(s)</span></div><div class="ym-queue-list">' + directQueue + '</div></section>' +
         '<section class="ym-sector"><div class="ym-sector-head"><h3 class="ym-sector-title">RETIRAS • FILA SEPARADA</h3><span class="ym-sector-note">' + data.retiras.length + ' veículo(s)</span></div><div class="ym-queue-list">' + retiraQueue + '</div></section>' +
       '</div>' +
+      '<div class="ym-callout" style="margin-top:10px">Diretas e retiras aparecem em filas de apoio para não serem perdidas na priorização. Como ainda não foi mapeado um setor físico próprio para elas, o módulo não inventa vagas nem as mistura com caminhões ou vans.</div>' +
       (overflowQueue || unidentifiedQueue ? '<section class="ym-sector" style="margin-top:10px"><div class="ym-sector-head"><h3 class="ym-sector-title">PENDÊNCIAS DE POSICIONAMENTO</h3><span class="ym-sector-note">Não alocados automaticamente</span></div><div class="ym-queue-list">' + overflowQueue + unidentifiedQueue + '</div></section>' : '') +
       warningHtml;
 

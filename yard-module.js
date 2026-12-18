@@ -454,7 +454,7 @@
       const candidates = document.querySelectorAll('h1,h2,h3,h4,div,span,p,strong');
       let visible = false;
       for (const element of candidates) {
-        const label = clean(element.textContent).replace(/\\s+/g, ' ').toLocaleLowerCase('pt-BR');
+        const label = clean(element.textContent).toLocaleLowerCase('pt-BR');
         if (label !== 'posição de carros' && label !== 'posicao de carros') continue;
         if (isVisibleElement(element)) {
           visible = true;

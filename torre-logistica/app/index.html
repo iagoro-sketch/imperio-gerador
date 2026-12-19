@@ -421,6 +421,22 @@ async function createTeamRosterJob(){
  }finally{button.disabled=false;button.textContent="Consultar equipe da última consulta de vales";}
 }
 
+async function createPrestacaoContasJob(){
+ const button=$("runPrestacaoContas"),message=$("valeJobMessage");
+ if(!button)return;
+ button.disabled=true;button.textContent="Solicitando Prestação…";
+ if(message){message.className="message info";message.textContent="Vinculando a Prestação de Contas à data da última Escala de Equipe recebida…";message.classList.remove("hidden");}
+ try{
+  const result=await towerApiCall("job_create",{input:{routine_code:"03.03.22"}});
+  if(message){message.className="message success";message.textContent=result.already_pending?"A Prestação de Contas dessa data já foi solicitada. Acompanhe abaixo.":"Prestação de Contas adicionada à fila com a mesma data da última Escala de Equipe concluída.";}
+  notify("Consulta 03.03.22 enviada para a fila.");
+  await refreshValesJobs();
+ }catch(error){
+  if(message){message.className="message "+(error.status===409?"info":"error");message.textContent=error.message||"Não foi possível solicitar a Prestação de Contas.";}
+  try{await refreshValesJobs();}catch(_){}
+ }finally{button.disabled=false;button.textContent="Consultar Prestação de Contas da última escala";}
+}
+
 async function refreshTowerAgentStatus(){
  const title=$("agentConnectionTitle"),detail=$("agentConnectionDetail");
  if(!title||!detail)return;
@@ -468,9 +484,10 @@ async function renderModule(){
  '<div class="agent-step"><span class="agent-step-number">01</span><div><b>Abrir 03.05.26</b><small>Entrar na rotina Relatório de Vales pelo Promax.</small></div></div>'+
  '<div class="agent-step"><span class="agent-step-number">02</span><div><b>Visualizar os vales</b><small>Classificação Vale e data D-1, com filtros conferidos.</small></div></div>'+
  '<div class="agent-step"><span class="agent-step-number">03</span><div><b>Receber o relatório</b><small>Capturar o CSV ou PDF e guardar o arquivo bruto.</small></div></div>'+
- '<div class="agent-step"><span class="agent-step-number">04</span><div><b>Identificar a equipe</b><small>Executar 03.11.29 para a mesma data e guardar a Escala de Equipe.</small></div></div></div>'+
- '<div class="agent-bridge-note"><strong>Fluxo integrado:</strong> após receber o CSV da 03.05.26, a Control Tower agenda automaticamente a 03.11.29 — Escala de Equipe — usando exatamente a mesma data. Os dois arquivos ficam registrados separadamente no lote. Impressão automática continua desabilitada.</div></section>'+
- '<section class="panel blue-top vale-report-panel">\n <div class="panel-head"><h2>03.05.26 + 03.11.29 · Vales e Escala de Equipe</h2><span class="status ok">FLUXO SEQUENCIAL</span></div>\n <p class="manual-upload-intro">A consulta de vales usa ontem (D-1). Ao concluir, a Escala de Equipe é solicitada automaticamente para a mesma data. Para recuperar a escala da última consulta já concluída, use a ação secundária.</p>\n <div class="vale-filter-grid">\n  <div class="vale-filter"><small>CLASSIFICAÇÃO</small><strong>Vale</strong></div>\n  <div class="vale-filter"><small>DATA INICIAL / FINAL</small><strong>Ontem · D-1</strong></div>\n  <div class="vale-filter"><small>CAIXA</small><strong>0 a 99.999</strong></div>\n  <div class="vale-filter"><small>VALE</small><strong>0 a 999.999</strong></div>\n  <div class="vale-filter"><small>QUEBRA PÁGINA</small><strong>Desmarcada</strong></div>\n </div>\n <div class="vale-run-footer">\n  <div><strong>Execução manual</strong><small>O primeiro computador livre e pronto para o Promax assume a tarefa.</small></div>\n  <div class="vale-actions">\n   <button id="runTeamRoster" class="btn-light" type="button">Consultar equipe da última consulta de vales</button>\n   <button id="runValesReport" class="btn">Consultar vales de ontem</button>\n  </div>\n </div>\n <div id="valeJobMessage" class="hidden"></div>\n <div class="vale-jobs"><div class="panel-head"><h2>Execuções recentes</h2><button id="refreshValeJobs" class="btn-light" type="button">Atualizar</button></div><div id="valeJobsList"><div class="empty">Ainda não há consultas registradas.</div></div></div>\n </section>'+
+ '<div class="agent-step"><span class="agent-step-number">04</span><div><b>Identificar a equipe</b><small>Executar 03.11.29 para a mesma data e guardar a Escala de Equipe.</small></div></div>'+
+ '<div class="agent-step"><span class="agent-step-number">05</span><div><b>Prestação de Contas</b><small>Executar 03.03.22 com mapas Liberados, produtos e mapas atualizados.</small></div></div></div>'+
+ '<div class="agent-bridge-note"><strong>Fluxo integrado:</strong> a sequência 03.05.26 → 03.11.29 → 03.03.22 é encadeada automaticamente. Os três relatórios usam a mesma data operacional, e cada arquivo recebido fica registrado separadamente no lote. Impressão automática continua desabilitada.</div></section>'+
+ '<section class="panel blue-top vale-report-panel">\n <div class="panel-head"><h2>03.05.26 + 03.11.29 + 03.03.22 · Vales, Escala e Prestação de Contas</h2><span class="status ok">FLUXO SEQUENCIAL</span></div>\n <p class="manual-upload-intro">A consulta de vales usa ontem (D-1). Após receber a Escala 03.11.29, a Prestação de Contas 03.03.22 é solicitada automaticamente para a mesma data. Use as ações secundárias somente para recuperar uma etapa já consultada.</p>\n <div class="vale-filter-grid">\n  <div class="vale-filter"><small>CLASSIFICAÇÃO</small><strong>Vale</strong></div>\n  <div class="vale-filter"><small>DATA INICIAL / FINAL</small><strong>Ontem · D-1</strong></div>\n  <div class="vale-filter"><small>CAIXA</small><strong>0 a 99.999</strong></div>\n  <div class="vale-filter"><small>VALE</small><strong>0 a 999.999</strong></div>\n  <div class="vale-filter"><small>QUEBRA PÁGINA</small><strong>Desmarcada</strong></div>\n </div>\n <div class="vale-filter-grid">\n  <div class="vale-filter"><small>03.03.22 · MAPA</small><strong>0 a 999.999</strong></div>\n  <div class="vale-filter"><small>03.03.22 · CAIXA</small><strong>0 a 99.999</strong></div>\n  <div class="vale-filter"><small>03.03.22 · DATA</small><strong>Mesma data D-1</strong></div>\n  <div class="vale-filter"><small>MAPAS</small><strong>Liberados</strong></div>\n  <div class="vale-filter"><small>PREFERÊNCIAS</small><strong>Produtos + atualizados</strong></div>\n </div>\n <div class="vale-run-footer">\n  <div><strong>Execução manual</strong><small>O primeiro computador livre e pronto para o Promax assume a tarefa.</small></div>\n  <div class="vale-actions">\n   <button id="runPrestacaoContas" class="btn-light" type="button">Consultar Prestação de Contas da última escala</button>\n   <button id="runTeamRoster" class="btn-light" type="button">Consultar equipe da última consulta de vales</button>\n   <button id="runValesReport" class="btn">Consultar vales de ontem</button>\n  </div>\n </div>\n <div id="valeJobMessage" class="hidden"></div>\n <div class="vale-jobs"><div class="panel-head"><h2>Execuções recentes</h2><button id="refreshValeJobs" class="btn-light" type="button">Atualizar</button></div><div id="valeJobsList"><div class="empty">Ainda não há consultas registradas.</div></div></div>\n </section>'+
  '<div class="agent-workspace-grid"><section class="panel blue-top"><div class="panel-head"><h2>Recebimento manual de arquivos</h2><span class="hint">ALTERNATIVA TEMPORÁRIA</span></div>'+
  '<p class="manual-upload-intro">Enquanto a conexão com o agente é preparada, você pode enviar os arquivos PCF para testar o recebimento e o registro dos lotes.</p>'+
  '<label class="dropzone" id="dropzone"><input id="filesInput" type="file" multiple accept=".pcf,.pdf,.csv,.txt" hidden><div class="upload-icon">⇧</div><strong>Arraste os arquivos aqui ou selecione no computador</strong><p>PCF, PDF, CSV ou TXT · até 50 MB por arquivo</p><span class="btn-light">Selecionar arquivos</span></label><div id="selectedFiles" class="file-list"></div>'+
@@ -512,6 +529,7 @@ async function renderModule(){
  });
  $("runValesReport").addEventListener("click",createValesReportJob);
  $("runTeamRoster").addEventListener("click",createTeamRosterJob);
+ $("runPrestacaoContas").addEventListener("click",createPrestacaoContasJob);
  $("refreshValeJobs").addEventListener("click",refreshValesJobs);
  $("refreshAgentStatus").addEventListener("click",refreshTowerAgentStatus);
  await refreshTowerAgentStatus();

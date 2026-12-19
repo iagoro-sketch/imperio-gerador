@@ -54,3 +54,10 @@ A leitura automática do conteúdo dos PCFs, a associação dos mapas, a regra d
 - `app/logo.svg`: logotipo vetorial.
 - `app/favicon.svg`: ícone do navegador.
 - `worker.js`: versão empacotada servida pelo Cloudflare Worker.
+
+
+## Fluxo de extração atualizado — 03.03.22
+
+A sequência automática é 03.05.26 (Vales) → 03.11.29 (Escala de Equipe) → 03.03.22 (Relatório de Prestação de Contas), sempre com a mesma data operacional.
+
+A 03.03.22 é configurada com Mapa 0–999999, Caixa 0–99999, Data igual à data dos outros relatórios, Mapas Liberados, Lista Descartável desmarcada, Lista Produtos marcada, Somente Resumo desmarcada e Mapas Atualizados marcado. O agente tenta exportar PCF primeiro, seguido de CSV/PDF como alternativas.
